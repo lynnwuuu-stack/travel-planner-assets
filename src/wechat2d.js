@@ -114,13 +114,13 @@ function interstitial () {
 // ---- 分享（合规：纯分享不挂奖励，奖励只走广告）----
 try {
   wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
-  wx.onShareAppMessage(() => ({ title: '超解压的捞鱼小游戏，快来一起捞！🐟' }))
+  wx.onShareAppMessage(() => ({ title: '超解压的捞鱼小游戏，快来一起捞！🐟', imageUrl: 'share.png' }))
 } catch (e) {}
 function share (level, secs) {
   const title = secs != null
     ? '我 ' + secs + ' 秒就通了第 ' + level + ' 关，不服来战！🐟'
     : '我捞鱼捞到第 ' + level + ' 关啦，就差你没来！🐟'
-  try { wx.shareAppMessage({ title }) } catch (e) {}
+  try { wx.shareAppMessage({ title, imageUrl: 'share.png' }) } catch (e) {}
 }
 
 // ---- 数据埋点（需在 mp 后台「自定义分析」配置同名事件）----

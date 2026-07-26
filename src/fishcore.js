@@ -28,6 +28,16 @@ export function createGame (deps) {
     def.draw(c.getContext('2d'), SPR, sway)
     return c
   }))
+  // 水下剪影（潜水时用干净的单色影子，不再用发灰的原图）
+  const silhouettes = CREATURES.map((def, k) => {
+    const c = makeCanvas(SPR, SPR)
+    const g = c.getContext('2d')
+    g.drawImage(frames[k][1], 0, 0)
+    g.globalCompositeOperation = 'source-in'
+    g.fillStyle = '#3d93ad'
+    g.fillRect(0, 0, SPR, SPR)
+    return c
+  })
   const icons = CREATURES.map((def, k) => {
     const S = 160
     const c = makeCanvas(S, S)
@@ -284,7 +294,7 @@ export function createGame (deps) {
       for (let j = i + 1; j < swimming.length; j++) {
         const a = swimming[i]; const b = swimming[j]
         if (layerOf(a) !== layerOf(b)) continue
-        const rr = (CREATURES[a.kind].r + CREATURES[b.kind].r) * 0.78
+        const rr = (CREATURES[a.kind].r + CREATURES[b.kind].r) * 0.92
         const dx = b.x - a.x; const dy = b.y - a.y
         const d = Math.hypot(dx, dy)
         if (d > 0 && d < rr) {
@@ -354,73 +364,83 @@ export function createGame (deps) {
   function drawCreature (f) {
     const def = CREATURES[f.kind]
     const depth = f.k
-    const size = def.r * 2.9 * (0.78 + 0.22 * depth) * (f.state === 'fly' ? f.tScale : 1)
     const rot = f.a + (def.sideways ? Math.PI / 2 : 0)
-    // 软阴影（潜得越深影子越淡越近）
+    const fi = [0, 1, 2, 1][Math.floor((f.t * 6 + f.kind) % 4)]
+    if (depth <= 0.5) {
+      // 潜水：干净的水下剪影，微缩、半透明
+      const size = def.r * 2.9 * 0.86
+      ctx.save()
+      ctx.globalAlpha = 0.3 + 0.35 * (depth / 0.5)
+      ctx.translate(f.x, f.y)
+      ctx.rotate(rot)
+      ctx.drawImage(silhouettes[f.kind], -size / 2, -size / 2, size, size)
+      ctx.restore()
+      return
+    }
+    // 浮面：清晰本体 + 柔和投影（浮出过程快速淡入）
+    const rise = Math.min(1, (depth - 0.5) / 0.4)
+    const size = def.r * 2.9 * (0.9 + 0.1 * rise) * (f.state === 'fly' ? f.tScale : 1)
     if (f.state === 'swim') {
-      const sr = def.r * (0.8 + 0.3 * depth)
-      const sx = f.x + 4 + 4 * depth
-      const sy = f.y + 6 + 5 * depth
+      const sr = def.r * 1.05
+      const sx = f.x + 5
+      const sy = f.y + 8
       const sg = ctx.createRadialGradient(sx, sy, sr * 0.2, sx, sy, sr)
-      sg.addColorStop(0, 'rgba(8,35,50,' + (0.16 + 0.1 * depth) + ')')
-      sg.addColorStop(1, 'rgba(8,35,50,0)')
+      sg.addColorStop(0, 'rgba(20,90,110,' + (0.20 * rise) + ')')
+      sg.addColorStop(1, 'rgba(20,90,110,0)')
       ctx.fillStyle = sg
       ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill()
     }
-    const fi = [0, 1, 2, 1][Math.floor((f.t * 6 + f.kind) % 4)]
     ctx.save()
-    ctx.globalAlpha = 0.4 + 0.6 * depth
+    ctx.globalAlpha = 0.5 + 0.5 * rise
     ctx.translate(f.x, f.y)
     ctx.rotate(rot)
     ctx.drawImage(frames[f.kind][fi], -size / 2, -size / 2, size, size)
     ctx.restore()
-    // 潜水的罩一层水色
-    if (depth < 0.85 && f.state === 'swim') {
-      ctx.save()
-      ctx.globalAlpha = (1 - depth) * 0.5
-      ctx.fillStyle = '#3d9db2'
-      ctx.beginPath(); ctx.arc(f.x, f.y, size * 0.52, 0, Math.PI * 2); ctx.fill()
-      ctx.restore()
-    }
   }
 
   function render () {
-    // 夜市背景
+    // 明亮庙会背景（奶油暖色 + 淡淡彩点）
     const bg = ctx.createLinearGradient(0, 0, 0, H)
-    bg.addColorStop(0, '#232840')
-    bg.addColorStop(1, '#39304a')
+    bg.addColorStop(0, '#fdf3e2')
+    bg.addColorStop(1, '#f7e3cb')
     ctx.fillStyle = bg
     ctx.fillRect(0, 0, W, H)
     bokeh.forEach((b, i) => {
       const tw = 0.5 + 0.5 * Math.sin(time * 1.2 + i * 1.7)
       const g2 = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, b.r)
-      g2.addColorStop(0, b.warm ? 'rgba(255,180,100,' + (0.16 + tw * 0.1) + ')' : 'rgba(150,200,255,' + (0.10 + tw * 0.06) + ')')
-      g2.addColorStop(1, 'rgba(0,0,0,0)')
+      g2.addColorStop(0, b.warm ? 'rgba(255,160,90,' + (0.10 + tw * 0.05) + ')' : 'rgba(120,190,230,' + (0.08 + tw * 0.04) + ')')
+      g2.addColorStop(1, 'rgba(255,255,255,0)')
       ctx.fillStyle = g2
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill()
     })
 
-    // 搪瓷盆
-    ctx.fillStyle = '#f4f1e8'
+    // 白瓷盆（珊瑚红边，贴纸风粗描边）
+    ctx.fillStyle = '#ffffff'
     ctx.beginPath(); ctx.arc(CX, CY, R + 26, 0, Math.PI * 2); ctx.fill()
-    ctx.strokeStyle = '#3f6bb5'
-    ctx.lineWidth = 6
-    ctx.beginPath(); ctx.arc(CX, CY, R + 23, 0, Math.PI * 2); ctx.stroke()
-    ctx.strokeStyle = 'rgba(0,0,0,0.14)'
-    ctx.lineWidth = 3
+    ctx.strokeStyle = '#ff6f61'
+    ctx.lineWidth = 8
+    ctx.beginPath(); ctx.arc(CX, CY, R + 21, 0, Math.PI * 2); ctx.stroke()
+    ctx.strokeStyle = '#5b4632'
+    ctx.lineWidth = 4
     ctx.beginPath(); ctx.arc(CX, CY, R + 26, 0, Math.PI * 2); ctx.stroke()
-    // 水
+    // 盆底投影
+    ctx.save()
+    ctx.strokeStyle = 'rgba(120,80,50,0.12)'
+    ctx.lineWidth = 14
+    ctx.beginPath(); ctx.arc(CX, CY + 6, R + 27, 0.25, Math.PI - 0.25); ctx.stroke()
+    ctx.restore()
+    // 清亮的水
     const water = ctx.createRadialGradient(CX - R * 0.3, CY - R * 0.35, R * 0.1, CX, CY, R * 1.05)
-    water.addColorStop(0, '#63c7c9')
-    water.addColorStop(0.7, '#3d9db2')
-    water.addColorStop(1, '#26708a')
+    water.addColorStop(0, '#b2e9ef')
+    water.addColorStop(0.7, '#7fd0dd')
+    water.addColorStop(1, '#57b4c8')
     ctx.fillStyle = water
     ctx.beginPath(); ctx.arc(CX, CY, R, 0, Math.PI * 2); ctx.fill()
-    ctx.strokeStyle = 'rgba(15,50,70,0.4)'
-    ctx.lineWidth = 10
-    ctx.beginPath(); ctx.arc(CX, CY, R - 4, 0, Math.PI * 2); ctx.stroke()
+    ctx.strokeStyle = 'rgba(40,110,140,0.3)'
+    ctx.lineWidth = 8
+    ctx.beginPath(); ctx.arc(CX, CY, R - 3, 0, Math.PI * 2); ctx.stroke()
     // 迎光水线（左上）
-    ctx.strokeStyle = 'rgba(255,255,255,0.28)'
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'
     ctx.lineWidth = 5
     ctx.beginPath(); ctx.arc(CX, CY, R - 10, -2.6, -0.9); ctx.stroke()
 
@@ -430,13 +450,13 @@ export function createGame (deps) {
     lanterns.forEach((l, i) => {
       const wob = Math.sin(time * 0.8 + i * 2) * 8
       const g2 = ctx.createRadialGradient(l.x + wob, l.y, 4, l.x + wob, l.y, l.r)
-      g2.addColorStop(0, 'rgba(255,190,120,0.2)')
-      g2.addColorStop(1, 'rgba(255,190,120,0)')
+      g2.addColorStop(0, 'rgba(255,240,200,0.28)')
+      g2.addColorStop(1, 'rgba(255,240,200,0)')
       ctx.fillStyle = g2
       ctx.beginPath(); ctx.arc(l.x + wob, l.y, l.r, 0, Math.PI * 2); ctx.fill()
     })
     // 焦散光纹（缓慢漂移的浅色弧网）
-    ctx.strokeStyle = 'rgba(255,255,255,0.07)'
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)'
     ctx.lineWidth = 14
     for (let i = 0; i < 5; i++) {
       const ox = Math.sin(time * 0.25 + i * 1.9) * R * 0.25
@@ -528,10 +548,10 @@ export function createGame (deps) {
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1 + k), 0, Math.PI * 2); ctx.stroke()
     })
 
-    // 暗角
-    const vig = ctx.createRadialGradient(CX, H * 0.45, R * 0.9, CX, H * 0.45, Math.max(W, H) * 0.75)
-    vig.addColorStop(0, 'rgba(10,12,30,0)')
-    vig.addColorStop(1, 'rgba(10,12,30,0.34)')
+    // 轻暗角（聚拢视线，不压暗画面）
+    const vig = ctx.createRadialGradient(CX, H * 0.45, R * 1.1, CX, H * 0.45, Math.max(W, H) * 0.8)
+    vig.addColorStop(0, 'rgba(120,80,40,0)')
+    vig.addColorStop(1, 'rgba(120,80,40,0.14)')
     ctx.fillStyle = vig
     ctx.fillRect(0, 0, W, H)
 
@@ -539,15 +559,15 @@ export function createGame (deps) {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.save()
-    ctx.shadowColor = 'rgba(0,0,0,0.45)'
-    ctx.shadowBlur = 8
-    ctx.shadowOffsetY = 2
-    ctx.fillStyle = '#ffeed6'
-    ctx.font = 'bold 26px sans-serif'
+    ctx.shadowColor = 'rgba(120,70,30,0.25)'
+    ctx.shadowBlur = 0
+    ctx.shadowOffsetY = 3
+    ctx.fillStyle = '#6b4e35'
+    ctx.font = 'bold 27px sans-serif'
     ctx.fillText('🏮 ' + TITLE + ' 🏮', W / 2, 40)
     ctx.restore()
     const left = fish.filter(f => f.state !== 'gone').length + slots.filter(s => s.state !== 'pop').length
-    ctx.fillStyle = 'rgba(255,238,214,0.6)'
+    ctx.fillStyle = '#a08a70'
     ctx.font = '14px sans-serif'
     ctx.fillText('缸里还剩 ' + left + ' 只', W / 2, 68)
 
@@ -601,7 +621,7 @@ export function createGame (deps) {
 
     // 结算
     if (state !== 'playing') {
-      ctx.fillStyle = 'rgba(15,20,40,0.62)'
+      ctx.fillStyle = 'rgba(80,55,30,0.5)'
       ctx.fillRect(0, 0, W, H)
       const w = Math.min(W * 0.8, 300); const h = 190
       const x = (W - w) / 2; const y = (H - h) / 2

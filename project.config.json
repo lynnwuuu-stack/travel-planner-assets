@@ -1,5 +1,5 @@
 {
-  "description": "抓大鹅风格的三消小游戏（学习/演示用原型）",
+  "description": "日系可爱小动物主题的三消小游戏（学习/演示用原型）",
   "packOptions": {
     "ignore": [],
     "include": []
@@ -15,6 +15,6 @@
   "compileType": "game",
   "libVersion": "3.5.5",
   "appid": "touristappid",
-  "projectname": "catch-goose",
+  "projectname": "kawaii-tiles",
   "condition": {}
 }

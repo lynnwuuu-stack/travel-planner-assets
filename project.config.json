@@ -1,20 +1,24 @@
 {
-  "description": "日系可爱小动物主题的三消小游戏（学习/演示用原型）",
+  "description": "萌宠抓抓乐：3D 物理三消小游戏（日系可爱风，学习/演示用原型）",
   "packOptions": {
-    "ignore": [],
+    "ignore": [
+      { "type": "folder", "value": "src" },
+      { "type": "file", "value": "README.md" },
+      { "type": "file", "value": "icon.png" }
+    ],
     "include": []
   },
   "setting": {
     "urlCheck": false,
-    "es6": true,
-    "enhance": true,
-    "postcss": true,
+    "es6": false,
+    "enhance": false,
+    "postcss": false,
     "minified": false,
     "newFeature": true
   },
   "compileType": "game",
   "libVersion": "3.5.5",
   "appid": "touristappid",
-  "projectname": "kawaii-tiles",
+  "projectname": "kawaii-grab-3d",
   "condition": {}
 }

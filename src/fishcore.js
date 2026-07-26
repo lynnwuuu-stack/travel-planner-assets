@@ -216,6 +216,236 @@ export function createGame (deps) {
     return c
   })()
 
+  // ---------- 标题 Logo（金渐变胖字 + 双层描边 + 弧线排布 + 金鱼点缀） ----------
+  const LOGO_W = 660; const LOGO_H = 190
+  const logoCanvas = (() => {
+    const c = makeCanvas(LOGO_W, LOGO_H)
+    const g = c.getContext('2d')
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    const chars = ['夜', '市', '抓', '金', '鱼']
+    chars.forEach((ch, i) => {
+      const t = i / (chars.length - 1)
+      const cx = 74 + t * (LOGO_W - 148)
+      const cy = 96 - Math.sin(t * Math.PI) * 16
+      const rot = (t - 0.5) * 0.14 + (i % 2 ? 0.035 : -0.035)
+      const fs = i >= 2 ? 98 : 80
+      g.save()
+      g.translate(cx, cy + (i >= 2 ? 6 : -4))
+      g.rotate(rot)
+      g.lineJoin = 'round'
+      g.font = '900 ' + fs + 'px "PingFang SC","Microsoft YaHei",sans-serif'
+      g.shadowColor = 'rgba(90,45,10,0.35)'
+      g.shadowOffsetY = 6
+      g.strokeStyle = '#5b3313'
+      g.lineWidth = fs * 0.2
+      g.strokeText(ch, 0, 0)
+      g.shadowColor = 'transparent'
+      g.strokeStyle = '#fff3d6'
+      g.lineWidth = fs * 0.09
+      g.strokeText(ch, 0, 0)
+      const gr = g.createLinearGradient(0, -fs / 2, 0, fs / 2)
+      gr.addColorStop(0, '#ffefb0')
+      gr.addColorStop(0.45, '#ffc347')
+      gr.addColorStop(1, '#e57f16')
+      g.fillStyle = gr
+      g.fillText(ch, 0, 0)
+      g.restore()
+    })
+    // 金鱼点缀（复用预渲染帧）
+    g.save()
+    g.translate(LOGO_W - 46, 40)
+    g.rotate(-0.55)
+    g.drawImage(frames[3][1], -36, -36, 72, 72)
+    g.restore()
+    // 底部水波线
+    g.strokeStyle = 'rgba(120,65,20,0.45)'
+    g.lineWidth = 5
+    g.lineCap = 'round'
+    g.beginPath()
+    for (let x = 110; x <= LOGO_W - 110; x += 4) {
+      const y = 168 + Math.sin(x * 0.055) * 4.5
+      if (x === 110) g.moveTo(x, y); else g.lineTo(x, y)
+    }
+    g.stroke()
+    return c
+  })()
+
+  // ---------- 自绘 UI 图标（与生物同一视觉语言：渐变体积 + 深描边 + 高光） ----------
+  const uiIcons = (() => {
+    const OUTC = '#5b3a1e'
+    const mk = fn => {
+      const c = makeCanvas(96, 96)
+      const g = c.getContext('2d')
+      g.lineJoin = 'round'
+      g.lineCap = 'round'
+      fn(g)
+      return c
+    }
+    const o = {}
+    // 📣 喇叭（分享）
+    o.share = mk(g => {
+      g.save()
+      g.translate(46, 50)
+      g.rotate(-0.3)
+      const gr = g.createLinearGradient(-28, 0, 12, 0)
+      gr.addColorStop(0, '#ffb15e'); gr.addColorStop(1, '#e2571f')
+      g.fillStyle = gr
+      g.beginPath()
+      g.moveTo(-28, -11); g.lineTo(8, -24); g.lineTo(8, 24); g.lineTo(-28, 11); g.closePath()
+      g.fill()
+      g.strokeStyle = OUTC; g.lineWidth = 5; g.stroke()
+      g.fillStyle = '#ffd9a8'
+      g.save(); g.translate(8, 0); g.scale(0.34, 1)
+      g.beginPath(); g.arc(0, 0, 24, 0, Math.PI * 2); g.fill(); g.stroke()
+      g.restore()
+      g.strokeStyle = '#e2571f'; g.lineWidth = 4.5
+      g.beginPath(); g.arc(16, 0, 20, -0.65, 0.65); g.stroke()
+      g.beginPath(); g.arc(16, 0, 30, -0.55, 0.55); g.stroke()
+      g.fillStyle = 'rgba(255,255,255,0.4)'
+      g.beginPath(); g.arc(-16, -8, 5, 0, Math.PI * 2); g.fill()
+      g.restore()
+    })
+    // 🏆 奖杯（排行）
+    o.rank = mk(g => {
+      const gr = g.createLinearGradient(0, 18, 0, 62)
+      gr.addColorStop(0, '#ffe9a8'); gr.addColorStop(0.5, '#ffc347'); gr.addColorStop(1, '#d98a18')
+      g.fillStyle = gr
+      g.beginPath()
+      g.moveTo(30, 20); g.lineTo(66, 20)
+      g.bezierCurveTo(66, 46, 58, 56, 48, 58)
+      g.bezierCurveTo(38, 56, 30, 46, 30, 20)
+      g.closePath(); g.fill()
+      g.strokeStyle = OUTC; g.lineWidth = 5; g.stroke()
+      g.strokeStyle = OUTC; g.lineWidth = 4.5
+      g.beginPath(); g.arc(27, 30, 9, Math.PI * 0.5, Math.PI * 1.6); g.stroke()
+      g.beginPath(); g.arc(69, 30, 9, -Math.PI * 0.6, Math.PI * 0.5); g.stroke()
+      g.fillStyle = gr
+      g.fillRect(44, 58, 8, 8)
+      g.beginPath()
+      g.moveTo(34, 74); g.lineTo(62, 74); g.lineTo(58, 66); g.lineTo(38, 66); g.closePath()
+      g.fill()
+      g.strokeStyle = OUTC; g.lineWidth = 4
+      g.strokeRect(44, 58, 8, 8)
+      g.beginPath()
+      g.moveTo(34, 74); g.lineTo(62, 74); g.lineTo(58, 66); g.lineTo(38, 66); g.closePath()
+      g.stroke()
+      g.fillStyle = 'rgba(255,255,255,0.5)'
+      g.beginPath(); g.arc(39, 28, 4.5, 0, Math.PI * 2); g.fill()
+    })
+    // 🔊 / 🔇 喇叭
+    const speaker = (g, on) => {
+      const gr = g.createLinearGradient(20, 0, 52, 0)
+      gr.addColorStop(0, '#9ec3e8'); gr.addColorStop(1, '#4f7cb0')
+      g.fillStyle = gr
+      g.beginPath()
+      g.moveTo(22, 38); g.lineTo(34, 38); g.lineTo(50, 24); g.lineTo(50, 72); g.lineTo(34, 58); g.lineTo(22, 58)
+      g.closePath(); g.fill()
+      g.strokeStyle = OUTC; g.lineWidth = 5; g.stroke()
+      if (on) {
+        g.strokeStyle = '#4f7cb0'; g.lineWidth = 5
+        g.beginPath(); g.arc(52, 48, 14, -0.8, 0.8); g.stroke()
+        g.beginPath(); g.arc(52, 48, 23, -0.7, 0.7); g.stroke()
+      } else {
+        g.strokeStyle = '#e05540'; g.lineWidth = 7
+        g.beginPath(); g.moveTo(58, 34); g.lineTo(78, 60); g.stroke()
+        g.beginPath(); g.moveTo(78, 34); g.lineTo(58, 60); g.stroke()
+      }
+    }
+    o.soundOn = mk(g => speaker(g, true))
+    o.soundOff = mk(g => speaker(g, false))
+    // 🍚 鱼食碗
+    o.feed = mk(g => {
+      const gr = g.createLinearGradient(0, 46, 0, 76)
+      gr.addColorStop(0, '#8fc4f0'); gr.addColorStop(1, '#4a7cb8')
+      g.fillStyle = gr
+      g.beginPath(); g.arc(48, 46, 28, 0, Math.PI); g.closePath(); g.fill()
+      g.strokeStyle = OUTC; g.lineWidth = 5
+      g.beginPath(); g.arc(48, 46, 28, 0, Math.PI); g.closePath(); g.stroke()
+      g.save(); g.translate(48, 46); g.scale(1, 0.32)
+      g.fillStyle = '#f6ead2'
+      g.beginPath(); g.arc(0, 0, 28, 0, Math.PI * 2); g.fill()
+      g.strokeStyle = OUTC; g.lineWidth = 8; g.stroke()
+      g.restore()
+      g.fillStyle = '#d98a3c'
+      ;[[36, 26], [50, 20], [62, 28]].forEach(([px, py]) => {
+        g.beginPath(); g.arc(px, py, 5, 0, Math.PI * 2); g.fill()
+        g.strokeStyle = OUTC; g.lineWidth = 3; g.stroke()
+      })
+    })
+    // 📤 移出（木桶倒出）
+    o.out = mk(g => {
+      g.save()
+      g.translate(46, 48)
+      g.rotate(0.5)
+      const gr = g.createLinearGradient(-20, 0, 20, 0)
+      gr.addColorStop(0, '#d9a05e'); gr.addColorStop(1, '#a2652a')
+      g.fillStyle = gr
+      g.beginPath()
+      g.moveTo(-18, -22); g.lineTo(18, -22); g.lineTo(14, 22); g.lineTo(-14, 22); g.closePath()
+      g.fill()
+      g.strokeStyle = OUTC; g.lineWidth = 5; g.stroke()
+      g.strokeStyle = 'rgba(90,50,15,0.5)'; g.lineWidth = 3
+      g.beginPath(); g.moveTo(-16, -8); g.lineTo(16, -8); g.stroke()
+      g.beginPath(); g.moveTo(-15, 8); g.lineTo(15, 8); g.stroke()
+      g.restore()
+      g.fillStyle = '#8fc4f0'
+      ;[[70, 32, 5], [78, 44, 4], [72, 56, 4.5]].forEach(([px, py, pr]) => {
+        g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill()
+        g.strokeStyle = OUTC; g.lineWidth = 3; g.stroke()
+      })
+    })
+    // 🎯 捕捉（纸捞网）
+    o.catch = mk(g => {
+      g.strokeStyle = '#b06a2a'
+      g.lineWidth = 8
+      g.beginPath(); g.moveTo(62, 62); g.lineTo(84, 84); g.stroke()
+      g.strokeStyle = OUTC; g.lineWidth = 2.5
+      g.beginPath(); g.moveTo(62, 62); g.lineTo(84, 84); g.stroke()
+      const gr = g.createRadialGradient(34, 30, 4, 40, 38, 32)
+      gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#e8ddc8')
+      g.fillStyle = gr
+      g.beginPath(); g.arc(40, 38, 28, 0, Math.PI * 2); g.fill()
+      g.strokeStyle = 'rgba(150,110,60,0.5)'
+      g.lineWidth = 2
+      ;[-12, 0, 12].forEach(d => {
+        g.beginPath(); g.moveTo(40 + d, 12); g.lineTo(40 + d, 64); g.stroke()
+        g.beginPath(); g.moveTo(14, 38 + d); g.lineTo(66, 38 + d); g.stroke()
+      })
+      g.strokeStyle = '#e2571f'
+      g.lineWidth = 6
+      g.beginPath(); g.arc(40, 38, 28, 0, Math.PI * 2); g.stroke()
+      g.strokeStyle = OUTC
+      g.lineWidth = 2.5
+      g.beginPath(); g.arc(40, 38, 31, 0, Math.PI * 2); g.stroke()
+    })
+    // 🔀 打乱（旋涡双箭头）
+    o.mix = mk(g => {
+      const draw = (rot, col) => {
+        g.save()
+        g.translate(48, 48)
+        g.rotate(rot)
+        g.strokeStyle = col
+        g.lineWidth = 9
+        g.beginPath(); g.arc(0, 0, 24, -1.3, 0.9); g.stroke()
+        const ex = Math.cos(0.9) * 24; const ey = Math.sin(0.9) * 24
+        g.fillStyle = col
+        g.save()
+        g.translate(ex, ey)
+        g.rotate(0.9 + Math.PI / 2)
+        g.beginPath(); g.moveTo(0, 12); g.lineTo(-9, -4); g.lineTo(9, -4); g.closePath(); g.fill()
+        g.restore()
+        g.restore()
+      }
+      draw(0, '#5fa8d8')
+      draw(Math.PI, '#7cb85c')
+      g.strokeStyle = OUTC
+      g.lineWidth = 2
+      g.beginPath(); g.arc(48, 48, 30, 0, Math.PI * 2); g.stroke()
+    })
+    return o
+  })()
+
   // ---------- 状态 ----------
   let fish = []
   let queue = []
@@ -274,6 +504,9 @@ export function createGame (deps) {
   let winShownAt = 0
   let starFxN = 0
   let coinFlies = []
+  // 黄金锦鲤登场演出
+  let koiFx = null
+  let koiSeen = false
 
   const slotSize = Math.min((W * 0.92) / SLOT_COUNT, 56)
   const trayW = slotSize * SLOT_COUNT
@@ -357,6 +590,8 @@ export function createGame (deps) {
     spawn()
     levelT0 = time
     playT = 0
+    koiSeen = false
+    koiFx = null
   }
   function setBanner (on) {
     if (bannerOn === on) return
@@ -382,6 +617,8 @@ export function createGame (deps) {
     spawn()
     levelT0 = time
     playT = 0
+    koiSeen = false
+    koiFx = null
     // 每日礼包：+1 鱼食 +1 随机道具
     const today = todayNum()
     if (storage.get('day') !== today) {
@@ -1414,13 +1651,9 @@ export function createGame (deps) {
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       const bob = Math.sin(time * 1.5) * 5
-      ctx.save()
-      ctx.shadowColor = 'rgba(120,70,30,0.3)'
-      ctx.shadowOffsetY = 4
-      ctx.fillStyle = theme.ink
-      ctx.font = 'bold 42px sans-serif'
-      ctx.fillText('🐟 ' + TITLE, W / 2, H * 0.3 + bob)
-      ctx.restore()
+      const lw = Math.min(W * 0.9, 348)
+      const lh = lw * LOGO_H / LOGO_W
+      ctx.drawImage(logoCanvas, W / 2 - lw / 2, H * 0.3 + bob - lh * 0.62, lw, lh)
       ctx.fillStyle = theme.sub
       ctx.font = '15px sans-serif'
       ctx.fillText('逛夜市 · 捞金鱼 · 三消解压', W / 2, H * 0.3 + 44 + bob)
@@ -1489,20 +1722,18 @@ export function createGame (deps) {
     // ----- HUD -----
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.save()
-    ctx.shadowColor = 'rgba(0,0,0,0.25)'
-    ctx.shadowOffsetY = 3
-    ctx.fillStyle = theme.ink
-    ctx.font = 'bold 26px sans-serif'
-    ctx.fillText('🏮 ' + TITLE + ' 🏮', W / 2, 40)
-    ctx.restore()
+    {
+      const hlw = Math.min(W * 0.56, 216)
+      const hlh = hlw * LOGO_H / LOGO_W
+      ctx.drawImage(logoCanvas, W / 2 - hlw / 2, 6, hlw, hlh)
+    }
     const left = queue.length + fish.filter(f => f.state !== 'gone').length + slots.filter(s => s.state !== 'pop').length
     ctx.fillStyle = theme.sub
     ctx.font = '14px sans-serif'
-    ctx.fillText(theme.name + ' · 第 ' + level + ' 关 · 还剩 ' + left + ' / ' + TOTAL + ' · ⚡' + energyN, W / 2, 68)
+    ctx.fillText(theme.name + ' · 第 ' + level + ' 关 · 还剩 ' + left + ' / ' + TOTAL + ' · ⚡' + energyN, W / 2, 74)
 
-    // 左侧：分享 / 排行 / 静音
-    ;[[shareRect, '📣'], [rankRect, '🏆'], [muteRect, muted ? '🔇' : '🔊']].forEach(([r, icon]) => {
+    // 左侧：分享 / 排行 / 静音（自绘图标）
+    ;[[shareRect, 'share'], [rankRect, 'rank'], [muteRect, muted ? 'soundOff' : 'soundOn']].forEach(([r, icon]) => {
       ctx.fillStyle = 'rgba(255,250,240,0.95)'
       rr2(r.x, r.y, r.w, r.h, r.h / 2)
       ctx.fill()
@@ -1510,8 +1741,7 @@ export function createGame (deps) {
       ctx.lineWidth = 2.5
       rr2(r.x + 1.5, r.y + 1.5, r.w - 3, r.h - 3, (r.h - 3) / 2)
       ctx.stroke()
-      ctx.font = '17px sans-serif'
-      ctx.fillText(icon, r.x + r.w / 2, r.y + r.h / 2 + 1)
+      ctx.drawImage(uiIcons[icon], r.x + r.w / 2 - 14, r.y + r.h / 2 - 14, 28, 28)
     })
 
     // 撒鱼食
@@ -1523,9 +1753,10 @@ export function createGame (deps) {
     ctx.lineWidth = 2.5
     rr2(feedRect.x + 1.5, feedRect.y + 1.5, feedRect.w - 3, feedRect.h - 3, (feedRect.h - 3) / 2)
     ctx.stroke()
+    ctx.drawImage(uiIcons.feed, feedRect.x + 7, feedRect.y + feedRect.h / 2 - 12, 24, 24)
     ctx.fillStyle = feedOn ? '#7a5636' : '#55534c'
     ctx.font = 'bold 14px sans-serif'
-    ctx.fillText('🍚 撒鱼食 ×' + feedLeft, feedRect.x + feedRect.w / 2, feedRect.y + feedRect.h / 2 + 1)
+    ctx.fillText('撒鱼食 ×' + feedLeft, feedRect.x + feedRect.w / 2 + 12, feedRect.y + feedRect.h / 2 + 1)
 
     // 托盘（将满时红色脉冲警示）
     const aliveSlots = slots.filter(s => s.state !== 'pop').length
@@ -1583,8 +1814,7 @@ export function createGame (deps) {
       ctx.lineWidth = 2.5
       rr2(tbX + 1.5, tbY + 1.5, tbW - 3, tbH - 3, 14)
       ctx.stroke()
-      ctx.font = '20px sans-serif'
-      ctx.fillText(tool.emoji, tbX + tbW / 2, tbY + 19)
+      ctx.drawImage(uiIcons[tool.key], tbX + tbW / 2 - 15, tbY + 5, 30, 30)
       ctx.fillStyle = '#7a5636'
       ctx.font = 'bold 12px sans-serif'
       ctx.fillText(tool.label, tbX + tbW / 2, tbY + tbH - 14)
@@ -1606,6 +1836,38 @@ export function createGame (deps) {
       ctx.fillText(ft.text, ft.x, ft.y)
       ctx.restore()
     })
+
+    // ----- 黄金锦鲤登场演出 -----
+    if (koiFx) {
+      const kt = koiFx.t
+      const kf = koiFx.f
+      if (kf && kf.state !== 'gone' && kt < 1.6) {
+        for (let i = 0; i < 3; i++) {
+          const rk = (kt * 0.9 + i * 0.33) % 1
+          ctx.strokeStyle = 'rgba(255,200,60,' + (0.75 * (1 - rk)).toFixed(3) + ')'
+          ctx.lineWidth = 3
+          ctx.beginPath(); ctx.arc(kf.x, kf.y, 20 + rk * 46, 0, Math.PI * 2); ctx.stroke()
+        }
+      }
+      const inK = easeOutBack(Math.min(1, kt / 0.4))
+      const outK = kt > 1.9 ? Math.min(1, (kt - 1.9) / 0.5) : 0
+      const bw4 = 236
+      const by = 142 - (1 - inK) * 60
+      ctx.save()
+      ctx.globalAlpha = 1 - outK
+      ctx.fillStyle = 'rgba(60,35,10,0.88)'
+      rr2(W / 2 - bw4 / 2, by, bw4, 42, 21)
+      ctx.fill()
+      ctx.strokeStyle = '#ffcf5e'
+      ctx.lineWidth = 2
+      rr2(W / 2 - bw4 / 2, by, bw4, 42, 21)
+      ctx.stroke()
+      ctx.fillStyle = '#ffe9ad'
+      ctx.font = 'bold 17px sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillText('✨ 黄金锦鲤出现了！', W / 2, by + 22)
+      ctx.restore()
+    }
 
     // ----- 新手引导 -----
     if (tutStep === 1 || tutStep === 2) {
@@ -2104,6 +2366,20 @@ export function createGame (deps) {
         applyTool(adState.tool)
         adState = null
       }
+    }
+    // 黄金锦鲤登场（每关一次）
+    if (!koiSeen && state === 'playing') {
+      const kf = fish.find(f => CREATURES[f.kind].rare && f.state !== 'gone')
+      if (kf) {
+        koiSeen = true
+        koiFx = { t: 0, f: kf }
+        track('koi_show', { level })
+        sfx('match')
+      }
+    }
+    if (koiFx) {
+      koiFx.t += dt
+      if (koiFx.t > 2.4) koiFx = null
     }
     if (state === 'playing') update(dt)
     else {

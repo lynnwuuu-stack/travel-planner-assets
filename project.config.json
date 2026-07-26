@@ -1,5 +1,5 @@
 {
-  "description": "捞鱼趣：夜市捞金鱼三消小游戏（纯 Canvas 2D，学习/演示用原型）",
+  "description": "捞鱼趣：夜市捞金鱼三消小游戏（海洋版 16 种物件，纯 Canvas 2D）",
   "packOptions": {
     "ignore": [
       { "type": "folder", "value": "src" },

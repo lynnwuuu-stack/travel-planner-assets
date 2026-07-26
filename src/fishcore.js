@@ -184,6 +184,37 @@ export function createGame (deps) {
     g.fillRect(0, 0, 64, 64)
     return c
   })()
+  // 焦散无缝贴图（随机白色弧线，3×3 相位平铺保证无缝）
+  const CAUSTIC_S = 256
+  const causticTile = (() => {
+    const c = makeCanvas(CAUSTIC_S, CAUSTIC_S)
+    const g = c.getContext('2d')
+    g.strokeStyle = 'rgba(255,255,255,0.5)'
+    g.lineCap = 'round'
+    for (let i = 0; i < 26; i++) {
+      const x = Math.random() * CAUSTIC_S
+      const y = Math.random() * CAUSTIC_S
+      const r = 14 + Math.random() * 30
+      const ry = 0.5 + Math.random() * 0.28
+      const rot = Math.random() * Math.PI
+      const s0 = Math.random() * Math.PI * 2
+      const len = 1.6 + Math.random() * 2.2
+      g.lineWidth = 2.5 + Math.random() * 2.5
+      for (const dx of [-CAUSTIC_S, 0, CAUSTIC_S]) {
+        for (const dy of [-CAUSTIC_S, 0, CAUSTIC_S]) {
+          g.save()
+          g.translate(x + dx, y + dy)
+          g.rotate(rot)
+          g.scale(1, ry)
+          g.beginPath()
+          g.arc(0, 0, r, s0, s0 + len)
+          g.stroke()
+          g.restore()
+        }
+      }
+    }
+    return c
+  })()
 
   // ---------- 状态 ----------
   let fish = []
@@ -239,6 +270,10 @@ export function createGame (deps) {
   let winDoubled = false
   let doubleRect = null
   let energyBuyRect = null
+  // 结算演出：面板弹入 / 三星逐颗砸落 / 贝壳飞入
+  let winShownAt = 0
+  let starFxN = 0
+  let coinFlies = []
 
   const slotSize = Math.min((W * 0.92) / SLOT_COUNT, 56)
   const trayW = slotSize * SLOT_COUNT
@@ -657,6 +692,20 @@ export function createGame (deps) {
         coins += winEarn
         saveCoins()
         floats.push({ x: W / 2, y: H * 0.3, text: '🐚 +' + winEarn + ' 翻倍到手！', t: 0 })
+        // 追加一波贝壳飞入
+        const age0 = time - winShownAt
+        const cy0 = (H - 288) / 2
+        for (let i = 0; i < 12; i++) {
+          coinFlies.push({
+            d: age0 + 0.05 + i * 0.05,
+            x0: W / 2 + (Math.random() - 0.5) * 180,
+            y0: cy0 + 170 + Math.random() * 20,
+            cx: W / 2 + (Math.random() - 0.5) * 240,
+            cy: cy0 + 150,
+            x1: W / 2 + (Math.random() - 0.5) * 26,
+            y1: cy0 + 128
+          })
+        }
         track('double_ad', { level })
         sfx('win')
       }
@@ -775,7 +824,7 @@ export function createGame (deps) {
     }
     if (state === 'revive') {
       if (inRect(reviveRect, sx, sy)) { track('revive_watch', { level }); requestAd('revive') }
-      else if (inRect(giveupRect, sx, sy)) { state = 'lose'; track('level_fail', { level }) }
+      else if (inRect(giveupRect, sx, sy)) { state = 'lose'; winShownAt = time; track('level_fail', { level }) }
       return
     }
     if (state !== 'playing') {
@@ -909,6 +958,7 @@ export function createGame (deps) {
         sfx('lose')
       } else {
         state = 'lose'
+        winShownAt = time
         setBanner(true)
         track('level_fail', { level })
         sfx('lose')
@@ -927,6 +977,22 @@ export function createGame (deps) {
       winDoubled = false
       coins += winEarn
       saveCoins()
+      // 结算演出：弹入 + 三星砸落 + 贝壳飞入
+      winShownAt = time
+      starFxN = 0
+      coinFlies = []
+      const cy0 = (H - 288) / 2
+      for (let i = 0; i < 12; i++) {
+        coinFlies.push({
+          d: 0.9 + i * 0.05,
+          x0: W / 2 + (Math.random() - 0.5) * 150,
+          y0: cy0 + 44 + Math.random() * 34,
+          cx: W / 2 + (Math.random() - 0.5) * 220,
+          cy: cy0 + 92,
+          x1: W / 2 + (Math.random() - 0.5) * 26,
+          y1: cy0 + 128
+        })
+      }
       setBanner(true)
       // 胜利彩带
       for (let i = 0; i < 44; i++) {
@@ -1219,6 +1285,26 @@ export function createGame (deps) {
       ctx.arc(CX + ox, CY + oy, R * (0.3 + i * 0.16), i, i + 1.8)
       ctx.stroke()
     }
+    // 焦散贴图双层滚动（活水感；overlay 不支持时自动退化为叠加白纹）
+    {
+      const prevOp = ctx.globalCompositeOperation
+      ctx.globalCompositeOperation = 'overlay'
+      const layer = (spd, dir, alpha, scale) => {
+        ctx.globalAlpha = alpha
+        const sz = CAUSTIC_S * scale
+        const ox = ((time * spd * dir) % sz + sz) % sz
+        const oy = ((time * spd * 0.6) % sz + sz) % sz
+        for (let x = CX - R - ox; x < CX + R; x += sz) {
+          for (let y = CY - R - oy; y < CY + R; y += sz) {
+            ctx.drawImage(causticTile, x, y, sz, sz)
+          }
+        }
+      }
+      layer(14, 1, 0.13, 1)
+      layer(9, -1, 0.09, 1.7)
+      ctx.globalAlpha = 1
+      ctx.globalCompositeOperation = prevOp
+    }
     // 波光
     sparkles.forEach(s => {
       const tw = Math.max(0, Math.sin(time * 1.6 + s.ph))
@@ -1507,7 +1593,7 @@ export function createGame (deps) {
       ctx.beginPath(); ctx.arc(tbX + tbW - 8, tbY + 8, 10, 0, Math.PI * 2); ctx.fill()
       ctx.fillStyle = '#ffffff'
       ctx.font = 'bold 11px sans-serif'
-      ctx.fillText(free ? String(toolUses[tool.key]) : '📺', tbX + tbW - 8, tbY + 9)
+      ctx.fillText(free ? String(toolUses[tool.key]) : (deps.showAd ? '📺' : '🎁'), tbX + tbW - 8, tbY + 9)
     })
 
     // 漂浮提示
@@ -1662,7 +1748,7 @@ export function createGame (deps) {
       ctx.fillText('小桶装满了！', W / 2, y + 48)
       ctx.fillStyle = '#a08a70'
       ctx.font = '14px sans-serif'
-      ctx.fillText('看个广告，帮你移出 3 只继续捞', W / 2, y + 82)
+      ctx.fillText(deps.showAd ? '看个广告，帮你移出 3 只继续捞' : '帮你移出 3 只，继续捞！', W / 2, y + 82)
       const bw = w - 60; const bh = 50
       reviveRect = { x: (W - bw) / 2, y: y + 108, w: bw, h: bh }
       ctx.fillStyle = '#7cb85c'
@@ -1670,7 +1756,7 @@ export function createGame (deps) {
       ctx.fill()
       ctx.fillStyle = '#ffffff'
       ctx.font = 'bold 19px sans-serif'
-      ctx.fillText('📺 看广告复活', W / 2, reviveRect.y + bh / 2 + 1)
+      ctx.fillText(deps.showAd ? '📺 看广告复活' : '🎁 免费复活', W / 2, reviveRect.y + bh / 2 + 1)
       giveupRect = { x: (W - 120) / 2, y: y + h - 54, w: 120, h: 34 }
       ctx.fillStyle = '#b8a894'
       ctx.font = '15px sans-serif'
@@ -1679,10 +1765,17 @@ export function createGame (deps) {
 
     // ----- 结算 -----
     if (state === 'win' || state === 'lose') {
-      ctx.fillStyle = 'rgba(80,55,30,0.5)'
+      const age = Math.max(0, time - winShownAt)
+      ctx.fillStyle = 'rgba(80,55,30,' + (0.5 * Math.min(1, age / 0.3)) + ')'
       ctx.fillRect(0, 0, W, H)
       const w = Math.min(W * 0.8, 300); const h = state === 'win' ? 288 : 200
       const x = (W - w) / 2; const y = (H - h) / 2
+      // 面板弹入（0.6→1 回弹；按钮热区不缩放，0.4 秒后视觉与热区完全一致）
+      const scl = 0.6 + 0.4 * easeOutBack(Math.min(1, age / 0.4))
+      ctx.save()
+      ctx.translate(W / 2, H / 2)
+      ctx.scale(scl, scl)
+      ctx.translate(-W / 2, -H / 2)
       ctx.save()
       ctx.shadowColor = 'rgba(0,0,0,0.4)'
       ctx.shadowBlur = 20
@@ -1694,18 +1787,63 @@ export function createGame (deps) {
       ctx.font = 'bold 26px sans-serif'
       ctx.fillText(state === 'win' ? '第 ' + level + ' 关通关！🎉' : '差一点点…', W / 2, y + 44)
       if (state === 'win') {
-        // 三星评价
-        ctx.font = '26px sans-serif'
+        // 三星逐颗砸落
         for (let i = 0; i < 3; i++) {
-          ctx.fillStyle = i < winStars ? '#f0b429' : 'rgba(160,138,112,0.3)'
-          ctx.fillText('★', W / 2 + (i - 1) * 34, y + 78)
+          const cx3 = W / 2 + (i - 1) * 34
+          ctx.font = '26px sans-serif'
+          if (i >= winStars) {
+            ctx.fillStyle = 'rgba(160,138,112,0.3)'
+            ctx.fillText('★', cx3, y + 78)
+            continue
+          }
+          const t0 = 0.45 + i * 0.28
+          if (age < t0) continue
+          const st = Math.min(1, (age - t0) / 0.22)
+          ctx.save()
+          ctx.translate(cx3, y + 78)
+          ctx.scale(1.9 - 0.9 * easeOutBack(st), 1.9 - 0.9 * easeOutBack(st))
+          ctx.globalAlpha = 0.35 + 0.65 * st
+          ctx.fillStyle = '#f0b429'
+          ctx.fillText('★', 0, 0)
+          ctx.restore()
+          ctx.globalAlpha = 1
+          // 落定冲击环
+          const landAge = age - t0 - 0.22
+          if (landAge >= 0 && landAge < 0.3) {
+            const rk = landAge / 0.3
+            ctx.strokeStyle = 'rgba(240,180,41,' + (0.8 * (1 - rk)) + ')'
+            ctx.lineWidth = 2.5
+            ctx.beginPath(); ctx.arc(cx3, y + 78, 15 + rk * 22, 0, Math.PI * 2); ctx.stroke()
+          }
+        }
+        // 星星落定的音效/震动（每颗一次）
+        const landed = Math.max(0, Math.min(winStars, Math.floor((age - 0.67) / 0.28) + 1))
+        if (landed > starFxN) {
+          starFxN = landed
+          sfx('click')
+          if (deps.vibrate) deps.vibrate('light')
         }
         ctx.fillStyle = '#a08a70'
         ctx.font = '13px sans-serif'
         ctx.fillText('用时 ' + winTime + ' 秒 · 最高 ' + Math.max(1, maxCombo) + ' 连消', W / 2, y + 104)
+        // 贝壳计数滚动
+        const cntK = Math.min(1, Math.max(0, (age - 0.9) / 0.7))
+        const shown = Math.round(winEarn * cntK)
         ctx.fillStyle = '#c98a2e'
         ctx.font = 'bold 18px sans-serif'
-        ctx.fillText('🐚 +' + winEarn + (winDoubled ? ' ×2' : ''), W / 2, y + 128)
+        ctx.fillText('🐚 +' + shown + (winDoubled ? ' ×2' : ''), W / 2, y + 128)
+        // 贝壳飞入
+        ctx.font = '15px sans-serif'
+        coinFlies.forEach(cf => {
+          const k2 = (age - cf.d) / 0.55
+          if (k2 < 0 || k2 > 1) return
+          const u = 1 - k2
+          const bx = u * u * cf.x0 + 2 * u * k2 * cf.cx + k2 * k2 * cf.x1
+          const by = u * u * cf.y0 + 2 * u * k2 * cf.cy + k2 * k2 * cf.y1
+          ctx.globalAlpha = k2 > 0.85 ? (1 - k2) / 0.15 : 1
+          ctx.fillText('🐚', bx, by)
+        })
+        ctx.globalAlpha = 1
         if (!winDoubled) {
           const dw = w - 76; const dh = 40
           doubleRect = { x: (W - dw) / 2, y: y + 146, w: dw, h: dh }
@@ -1714,7 +1852,7 @@ export function createGame (deps) {
           ctx.fill()
           ctx.fillStyle = '#ffffff'
           ctx.font = 'bold 16px sans-serif'
-          ctx.fillText('📺 看广告双倍领取', W / 2, doubleRect.y + dh / 2 + 1)
+          ctx.fillText(deps.showAd ? '📺 看广告双倍领取' : '🎁 双倍领取', W / 2, doubleRect.y + dh / 2 + 1)
         } else {
           doubleRect = null
           ctx.fillStyle = '#7cb85c'
@@ -1736,6 +1874,7 @@ export function createGame (deps) {
         ctx.font = 'bold 14px sans-serif'
         ctx.fillText('📣 炫耀战绩', W / 2, winShareRect.y + 15)
       }
+      ctx.restore()   // 结束面板弹入缩放（Banner 占位不参与缩放）
       // Banner 广告位（微信原生展示；预览画占位框）
       if (!deps.banner) {
         const bnW = Math.min(W - 40, 320); const bnH = 54
@@ -1811,7 +1950,7 @@ export function createGame (deps) {
     ctx.restore()
     ctx.fillStyle = '#ffffff'
     ctx.font = 'bold 19px sans-serif'
-    ctx.fillText('📺 看广告 +2 体力', W / 2, energyAdRect.y + bh / 2 + 1)
+    ctx.fillText(deps.showAd ? '📺 看广告 +2 体力' : '🎁 领取 +2 体力', W / 2, energyAdRect.y + bh / 2 + 1)
     // 贝壳换体力
     const canBuy = coins >= EN_PRICE
     const bh2 = 40
@@ -1896,11 +2035,14 @@ export function createGame (deps) {
     ctx.fill()
     ctx.fillStyle = '#7a5636'
     ctx.font = 'bold 20px sans-serif'
-    ctx.fillText('📺 广告位预留', W / 2, y + 44)
+    ctx.fillText('🎁 奖励准备中…', W / 2, y + 44)
     ctx.fillStyle = '#a08a70'
     ctx.font = '13px sans-serif'
-    ctx.fillText('正式版此处播放微信激励视频', W / 2, y + 74)
-    ctx.fillText('观看完成后发放道具', W / 2, y + 94)
+    ctx.fillText('小鱼们正在打包你的奖励', W / 2, y + 74)
+    const bob2 = Math.sin(time * 5) * 4
+    ctx.font = '22px sans-serif'
+    ctx.fillText('🐟', W / 2 - 30 + bob2, y + 98)
+    ctx.fillText('🎁', W / 2 + 30 - bob2, y + 98)
     const bw = w - 60
     ctx.fillStyle = '#f0e0c8'
     rr2(x + 30, y + 124, bw, 14, 7)
@@ -1910,7 +2052,7 @@ export function createGame (deps) {
     ctx.fill()
     ctx.fillStyle = '#a08a70'
     ctx.font = '12px sans-serif'
-    ctx.fillText('模拟播放 ' + Math.max(0, Math.ceil(3 - adState.t)) + 's', W / 2, y + 162)
+    ctx.fillText('还差 ' + Math.max(0, Math.ceil(3 - adState.t)) + ' 秒', W / 2, y + 162)
   }
 
   // ---------- 主循环 ----------

@@ -1,5 +1,5 @@
 {
-  "description": "萌宠抓抓乐：3D 物理三消小游戏（日系可爱风，学习/演示用原型）",
+  "description": "咕嘟火锅：3D 物理抓取三消小游戏（日系可爱风，学习/演示用原型）",
   "packOptions": {
     "ignore": [
       { "type": "folder", "value": "src" },
@@ -19,6 +19,6 @@
   "compileType": "game",
   "libVersion": "3.5.5",
   "appid": "touristappid",
-  "projectname": "kawaii-grab-3d",
+  "projectname": "gudu-hotpot",
   "condition": {}
 }

@@ -38,11 +38,22 @@ function startBgm () {
   if (bgmOn || !sound.bgm) return
   try { sound.bgm.play(); bgmOn = true } catch (e) {}
 }
+let mutedW = false
 function setMute (m) {
+  mutedW = m
   initSound()
   try {
     if (m) { sound.bgm && sound.bgm.pause() } else if (bgmOn) { sound.bgm && sound.bgm.play() }
   } catch (e) {}
+}
+// 切后台暂停 BGM，回前台恢复
+try {
+  wx.onHide(() => { try { sound && sound.bgm && sound.bgm.pause() } catch (e) {} })
+  wx.onShow(() => { try { if (bgmOn && !mutedW) sound.bgm.play() } catch (e) {} })
+} catch (e) {}
+// 震动反馈
+function vibrate (type) {
+  try { wx.vibrateShort({ type: type || 'light' }) } catch (e) {}
 }
 
 // ---- 激励视频广告（道具/复活解锁）----
@@ -69,13 +80,47 @@ function showAd (cb) {
   })
 }
 
+// ---- Banner 广告（结算/复活页展示）----
+// TODO: 开通流量主后填入 Banner 广告位 ID
+const BANNER_ID = ''
+let bannerAd = null
+function banner (show) {
+  if (!BANNER_ID || !wx.createBannerAd) return
+  try {
+    if (!bannerAd) {
+      bannerAd = wx.createBannerAd({
+        adUnitId: BANNER_ID,
+        style: { left: (W - 300) / 2, top: H - 100, width: 300 }
+      })
+      bannerAd.onResize(size => { bannerAd.style.top = H - size.height - 8 })
+    }
+    if (show) bannerAd.show()
+    else bannerAd.hide()
+  } catch (e) {}
+}
+
+// ---- 插屏广告（每 3 关一次）----
+// TODO: 开通流量主后填入插屏广告位 ID
+const INTERSTITIAL_ID = ''
+let interAd = null
+function interstitial () {
+  if (!INTERSTITIAL_ID || !wx.createInterstitialAd) return
+  try {
+    if (!interAd) interAd = wx.createInterstitialAd({ adUnitId: INTERSTITIAL_ID })
+    interAd.show().catch(() => interAd.load().then(() => interAd.show()).catch(() => {}))
+  } catch (e) {}
+}
+
 // ---- 分享（合规：纯分享不挂奖励，奖励只走广告）----
 try {
   wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
   wx.onShareAppMessage(() => ({ title: '超解压的捞鱼小游戏，快来一起捞！🐟' }))
 } catch (e) {}
-function share (level) {
-  try { wx.shareAppMessage({ title: '我捞鱼捞到第 ' + level + ' 关啦，就差你没来！🐟' }) } catch (e) {}
+function share (level, secs) {
+  const title = secs != null
+    ? '我 ' + secs + ' 秒就通了第 ' + level + ' 关，不服来战！🐟'
+    : '我捞鱼捞到第 ' + level + ' 关啦，就差你没来！🐟'
+  try { wx.shareAppMessage({ title }) } catch (e) {}
 }
 
 // ---- 数据埋点（需在 mp 后台「自定义分析」配置同名事件）----
@@ -110,6 +155,9 @@ const game = createGame({
   startBgm,
   setMute,
   showAd,
+  banner,
+  interstitial,
+  vibrate,
   share,
   track,
   reportScore,

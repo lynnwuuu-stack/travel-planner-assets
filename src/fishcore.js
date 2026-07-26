@@ -108,8 +108,18 @@ export function createGame (deps) {
   let popfx = []
   let floats = []
   let bubs = []
-  let state = 'playing'
+  let state = 'title'          // title → playing
   let restartRect = null
+  let titleStartRect = null
+  let dailyOpen = false
+  let dailyTool = null          // 每日礼包送的道具
+  let dailyBtnRect = null
+  let winShareRect = null
+  let levelT0 = 0
+  let winTime = 0
+  let maxCombo = 0
+  let confetti = []
+  let bannerOn = false
   let time = 0
   let feedLeft = FEED_MAX
   let refillTimer = 0
@@ -189,12 +199,46 @@ export function createGame (deps) {
     toolUses = { out: 1, catch: 1, mix: 1 }
     adState = null
     comboN = 0
+    maxCombo = 0
+    confetti = []
+    setBanner(false)
     spawn()
+    levelT0 = time
+  }
+  function setBanner (on) {
+    if (bannerOn === on) return
+    bannerOn = on
+    if (deps.banner) deps.banner(on)
   }
   function nextLevel () {
     level++
     storage.set('level', level)
+    // 每 3 关一个插屏广告位
+    if (deps.interstitial && level > 1 && level % 3 === 1) {
+      track('interstitial', { level })
+      deps.interstitial()
+    }
     resetGame()
+  }
+  const todayNum = () => {
+    const d = new Date()
+    return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()
+  }
+  function startGame () {
+    state = 'playing'
+    spawn()
+    levelT0 = time
+    // 每日礼包：+1 鱼食 +1 随机道具
+    const today = todayNum()
+    if (storage.get('day') !== today) {
+      storage.set('day', today)
+      feedLeft = Math.min(9, feedLeft + 1)
+      const key = TOOLS[Math.floor(Math.random() * TOOLS.length)].key
+      toolUses[key]++
+      dailyTool = TOOLS.find(t => t.key === key)
+      dailyOpen = true
+      track('daily_claim', { level })
+    }
   }
 
   // ---------- 环境 ----------
@@ -381,6 +425,7 @@ export function createGame (deps) {
       }
     }
     if (tutStep === 1) tutStep = 2
+    if (deps.vibrate) deps.vibrate('light')
     sfx('click')
   }
 
@@ -397,6 +442,7 @@ export function createGame (deps) {
       if (key === 'revive') {
         reviveUsed = true
         state = 'playing'
+        setBanner(false)
         sfx('match')
       } else {
         sfx('click')
@@ -418,6 +464,12 @@ export function createGame (deps) {
       pick.surf = true
       pick.k = 1
       scoop(pick)
+      return true
+    }
+    if (key === 'feed') {
+      feedLeft = Math.min(9, feedLeft + 3)
+      floats.push({ x: W / 2, y: H * 0.3, text: '🍚 鱼食 +3', t: 0 })
+      sfx('click')
       return true
     }
     if (key === 'mix') {
@@ -453,6 +505,14 @@ export function createGame (deps) {
   function onTap (sx, sy) {
     if (!muted) startBgm()
     if (adState) return
+    if (state === 'title') {
+      if (inRect(titleStartRect, sx, sy)) startGame()
+      return
+    }
+    if (dailyOpen) {
+      dailyOpen = false
+      return
+    }
     if (rankOpen) {
       if (inRect(rankCloseRect, sx, sy)) rankOpen = false
       return
@@ -468,6 +528,12 @@ export function createGame (deps) {
       return
     }
     if (state !== 'playing') {
+      if (state === 'win' && inRect(winShareRect, sx, sy)) {
+        track('share_tap', { level, from: 'win' })
+        if (deps.share) deps.share(level, winTime)
+        else floats.push({ x: W / 2, y: H * 0.3, text: '📣 分享功能在微信内生效', t: 0 })
+        return
+      }
       if (inRect(restartRect, sx, sy)) {
         if (state === 'win') nextLevel()
         else resetGame()
@@ -491,7 +557,11 @@ export function createGame (deps) {
       if (deps.openRank) deps.openRank(Math.round((W - 60) * 2), Math.round((H * 0.52) * 2))
       return
     }
-    if (inRect(feedRect, sx, sy)) { feed(); return }
+    if (inRect(feedRect, sx, sy)) {
+      if (feedLeft > 0) feed()
+      else requestAd('feed')
+      return
+    }
     for (let i = 0; i < TOOLS.length; i++) {
       if (inRect(toolRects[i], sx, sy)) {
         const key = TOOLS[i].key
@@ -537,6 +607,8 @@ export function createGame (deps) {
       if (tutStep === 2) tutStep = 3
       comboN = (time - lastMatchAt < 3) ? comboN + 1 : 1
       lastMatchAt = time
+      maxCombo = Math.max(maxCombo, comboN)
+      if (deps.vibrate) deps.vibrate('medium')
       if (comboN >= 2) {
         floats.push({ x: W / 2, y: H * 0.34, text: comboN + ' 连消！' + (comboN >= 3 ? '🔥' : '✨'), t: 0 })
       }
@@ -546,10 +618,12 @@ export function createGame (deps) {
     if (alive >= SLOT_COUNT && same.length < MATCH) {
       if (!reviveUsed) {
         state = 'revive'
+        setBanner(true)
         track('revive_show', { level })
         sfx('lose')
       } else {
         state = 'lose'
+        setBanner(true)
         track('level_fail', { level })
         sfx('lose')
       }
@@ -559,7 +633,22 @@ export function createGame (deps) {
     if (state !== 'playing') return
     if (queue.length === 0 && fish.every(f => f.state === 'gone') && slots.length === 0) {
       state = 'win'
-      track('level_win', { level })
+      winTime = Math.max(1, Math.round(time - levelT0))
+      setBanner(true)
+      // 胜利彩带
+      for (let i = 0; i < 44; i++) {
+        confetti.push({
+          x: Math.random() * W,
+          y: -20 - Math.random() * H * 0.4,
+          vx: (Math.random() - 0.5) * 60,
+          vy: 120 + Math.random() * 160,
+          rot: Math.random() * 6.3,
+          vr: (Math.random() - 0.5) * 8,
+          c: ['#ff8a70', '#ffd94d', '#7cb85c', '#8fc4f0', '#f0a8c0'][i % 5],
+          t: 0
+        })
+      }
+      track('level_win', { level, secs: winTime, combo: maxCombo })
       if (deps.reportScore) deps.reportScore(level)
       sfx('win')
     }
@@ -897,6 +986,52 @@ export function createGame (deps) {
     ctx.fillStyle = vig
     ctx.fillRect(0, 0, W, H)
 
+    // ----- 标题开始页 -----
+    if (state === 'title') {
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      const bob = Math.sin(time * 1.5) * 5
+      ctx.save()
+      ctx.shadowColor = 'rgba(120,70,30,0.3)'
+      ctx.shadowOffsetY = 4
+      ctx.fillStyle = '#6b4e35'
+      ctx.font = 'bold 46px sans-serif'
+      ctx.fillText('🐟 ' + TITLE, W / 2, H * 0.3 + bob)
+      ctx.restore()
+      ctx.fillStyle = '#a08a70'
+      ctx.font = '15px sans-serif'
+      ctx.fillText('夜市捞鱼 · 三消解压', W / 2, H * 0.3 + 44 + bob)
+      // 关卡徽章
+      ctx.fillStyle = 'rgba(255,250,240,0.95)'
+      rr2(W / 2 - 62, H * 0.44, 124, 34, 17)
+      ctx.fill()
+      ctx.strokeStyle = '#e8b070'
+      ctx.lineWidth = 2.5
+      rr2(W / 2 - 62, H * 0.44, 124, 34, 17)
+      ctx.stroke()
+      ctx.fillStyle = '#7a5636'
+      ctx.font = 'bold 15px sans-serif'
+      ctx.fillText(level > 1 ? '继续 · 第 ' + level + ' 关' : '第 1 关', W / 2, H * 0.44 + 18)
+      // 开始按钮（呼吸）
+      const pw = 210 + Math.sin(time * 3) * 5
+      const ph = 62
+      titleStartRect = { x: (W - pw) / 2, y: H * 0.55, w: pw, h: ph }
+      ctx.save()
+      ctx.shadowColor = 'rgba(255,111,97,0.45)'
+      ctx.shadowBlur = 16
+      ctx.fillStyle = '#ff6f61'
+      rr2(titleStartRect.x, titleStartRect.y, pw, ph, ph / 2)
+      ctx.fill()
+      ctx.restore()
+      ctx.fillStyle = '#ffffff'
+      ctx.font = 'bold 24px sans-serif'
+      ctx.fillText('🎣 开始捞鱼', W / 2, titleStartRect.y + ph / 2 + 1)
+      ctx.fillStyle = '#b8a48c'
+      ctx.font = '12.5px sans-serif'
+      ctx.fillText('全部原创小生物 · 支持好友排行榜', W / 2, H * 0.55 + ph + 30)
+      return
+    }
+
     // ----- HUD -----
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -1080,6 +1215,36 @@ export function createGame (deps) {
       ctx.fillText('开始捞！', W / 2, tutBtnRect.y + bh2 / 2)
     }
 
+    // ----- 每日礼包 -----
+    if (dailyOpen) {
+      ctx.fillStyle = 'rgba(80,55,30,0.55)'
+      ctx.fillRect(0, 0, W, H)
+      const w = Math.min(W * 0.8, 300); const h = 216
+      const x = (W - w) / 2; const y = (H - h) / 2
+      ctx.save()
+      ctx.shadowColor = 'rgba(0,0,0,0.4)'
+      ctx.shadowBlur = 20
+      ctx.fillStyle = '#fffaf0'
+      rr2(x, y, w, h, 20)
+      ctx.fill()
+      ctx.restore()
+      ctx.fillStyle = '#7a5636'
+      ctx.font = 'bold 24px sans-serif'
+      ctx.fillText('🎁 每日礼包', W / 2, y + 44)
+      ctx.font = '16px sans-serif'
+      ctx.fillStyle = '#a08a70'
+      ctx.fillText('🍚 鱼食 ×1', W / 2, y + 86)
+      if (dailyTool) ctx.fillText(dailyTool.emoji + ' ' + dailyTool.label + ' ×1', W / 2, y + 114)
+      const bw = 150; const bh = 44
+      dailyBtnRect = { x: (W - bw) / 2, y: y + h - 62, w: bw, h: bh }
+      ctx.fillStyle = '#7cb85c'
+      rr2(dailyBtnRect.x, dailyBtnRect.y, bw, bh, 22)
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.font = 'bold 18px sans-serif'
+      ctx.fillText('开心收下', W / 2, dailyBtnRect.y + bh / 2)
+    }
+
     // ----- 好友排行榜 -----
     if (rankOpen) {
       ctx.fillStyle = 'rgba(80,55,30,0.55)'
@@ -1187,11 +1352,13 @@ export function createGame (deps) {
       ctx.restore()
       ctx.fillStyle = '#7a5636'
       ctx.font = 'bold 26px sans-serif'
-      ctx.fillText(state === 'win' ? '第 ' + level + ' 关通关！🎉' : '差一点点…', W / 2, y + 52)
+      ctx.fillText(state === 'win' ? '第 ' + level + ' 关通关！🎉' : '差一点点…', W / 2, y + 48)
       if (state === 'win') {
         ctx.fillStyle = '#a08a70'
-        ctx.font = '13.5px sans-serif'
-        ctx.fillText('下一关：' + levelConfig(level + 1).kinds.length + ' 种小家伙，潜得更勤', W / 2, y + 84)
+        ctx.font = '14px sans-serif'
+        ctx.fillText('用时 ' + winTime + ' 秒 · 最高 ' + Math.max(1, maxCombo) + ' 连消', W / 2, y + 82)
+        ctx.font = '12.5px sans-serif'
+        ctx.fillText('下一关：' + levelConfig(level + 1).kinds.length + ' 种小家伙，潜得更勤', W / 2, y + 106)
       }
       const bw = 150; const bh = 48
       restartRect = { x: (W - bw) / 2, y: y + h - 72, w: bw, h: bh }
@@ -1201,7 +1368,36 @@ export function createGame (deps) {
       ctx.fillStyle = '#ffffff'
       ctx.font = 'bold 20px sans-serif'
       ctx.fillText(state === 'win' ? '下一关 ▶' : '再来一缸', W / 2, restartRect.y + bh / 2)
+      if (state === 'win') {
+        winShareRect = { x: (W - 140) / 2, y: y + h - 20, w: 140, h: 30 }
+        ctx.fillStyle = '#5f92c8'
+        ctx.font = 'bold 14px sans-serif'
+        ctx.fillText('📣 炫耀战绩', W / 2, winShareRect.y + 15)
+      }
+      // Banner 广告位（微信原生展示；预览画占位框）
+      if (!deps.banner) {
+        const bnW = Math.min(W - 40, 320); const bnH = 54
+        ctx.strokeStyle = 'rgba(160,138,112,0.6)'
+        ctx.lineWidth = 1.5
+        ctx.setLineDash([6, 5])
+        rr2((W - bnW) / 2, H - bnH - 12, bnW, bnH, 8)
+        ctx.stroke()
+        ctx.setLineDash([])
+        ctx.fillStyle = 'rgba(160,138,112,0.7)'
+        ctx.font = '12px sans-serif'
+        ctx.fillText('Banner 广告位（正式版由微信展示）', W / 2, H - bnH / 2 - 12)
+      }
     }
+    // 胜利彩带（最顶层）
+    confetti.forEach(cf => {
+      ctx.save()
+      ctx.translate(cf.x, cf.y)
+      ctx.rotate(cf.rot)
+      ctx.globalAlpha = Math.max(0, 1 - cf.t / 2.6)
+      ctx.fillStyle = cf.c
+      ctx.fillRect(-5, -3, 10, 6)
+      ctx.restore()
+    })
   }
 
   // ---------- 主循环 ----------
@@ -1219,7 +1415,23 @@ export function createGame (deps) {
       }
     }
     if (state === 'playing') update(dt)
-    else { ripples.forEach(r => { r.t += dt }); ripples = ripples.filter(r => r.t < 1) }
+    else {
+      time += dt
+      ripples.forEach(r => { r.t += dt })
+      ripples = ripples.filter(r => r.t < 1)
+      if (state === 'title' && Math.random() < dt * 1.2) {
+        const a = Math.random() * Math.PI * 2
+        const d = Math.random() * R * 0.8
+        ripples.push({ x: CX + Math.cos(a) * d, y: CY + Math.sin(a) * d, t: 0, big: false })
+      }
+      confetti.forEach(cf => {
+        cf.t += dt
+        cf.x += cf.vx * dt
+        cf.y += cf.vy * dt
+        cf.rot += cf.vr * dt
+      })
+      confetti = confetti.filter(cf => cf.t < 2.6)
+    }
     render()
   }
 
@@ -1227,6 +1439,8 @@ export function createGame (deps) {
   return {
     frame,
     onTap,
-    debugFill () { for (let k = 0; k < SLOT_COUNT; k++) addToSlots(k) }
+    debugFill () { for (let k = 0; k < SLOT_COUNT; k++) addToSlots(k) },
+    debugWin () { queue = []; fish = []; slots = []; checkWin() },
+    debugStart () { if (state === 'title') startGame() }
   }
 }

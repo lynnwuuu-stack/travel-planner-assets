@@ -1,13 +1,7 @@
-// 微信小游戏入口（three-platformize 适配）
-import * as THREE from 'three-platformize'
-import { WechatGamePlatform } from 'three-platformize/src/WechatGamePlatform'
-import * as CANNON from 'cannon-es'
-import { createGame } from './core.js'
+// 微信小游戏入口（捞鱼趣 2D，纯 Canvas，无引擎依赖）
+import { createGame } from './fishcore.js'
 
 const canvas = wx.createCanvas()
-const platform = new WechatGamePlatform(canvas)
-THREE.PLATFORM.set(platform)
-
 const info = wx.getSystemInfoSync()
 const W = info.windowWidth
 const H = info.windowHeight
@@ -46,8 +40,6 @@ function startBgm () {
 }
 
 const game = createGame({
-  THREE,
-  CANNON,
   canvas,
   W,
   H,

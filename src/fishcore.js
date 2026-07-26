@@ -58,6 +58,73 @@ export function createGame (deps) {
   let level = Math.max(1, storage.get('level') || 1)
   let cfg = levelConfig(level)
   let TOTAL = 0
+  // ---------- 体力系统（看广告恢复 = 核心变现位） ----------
+  const EN_MAX = 5
+  const EN_REGEN_MS = 20 * 60 * 1000        // 每 20 分钟回 1 点
+  let energyN = EN_MAX
+  let energyTs = Date.now()
+  let energyOpen = false
+  let energyAdRect = null
+  let energyCloseRect = null
+  let pendingEnergy = null                   // 补满后要继续的动作
+  function saveEnergy () {
+    storage.set('en', energyN)
+    storage.set('ent', energyTs)
+  }
+  function loadEnergy () {
+    let en = storage.get('en')
+    let ts = storage.get('ent')
+    if (!ts) { en = EN_MAX; ts = Date.now() }
+    if (en < EN_MAX) {
+      const gain = Math.floor((Date.now() - ts) / EN_REGEN_MS)
+      if (gain > 0) {
+        en = Math.min(EN_MAX, en + gain)
+        ts = en >= EN_MAX ? Date.now() : ts + gain * EN_REGEN_MS
+      }
+    } else {
+      ts = Date.now()
+    }
+    if (en !== energyN || ts !== energyTs) { energyN = en; energyTs = ts; saveEnergy() }
+    else { energyN = en; energyTs = ts }
+  }
+  function grantEnergy (n) {
+    loadEnergy()
+    if (energyN >= EN_MAX) energyTs = Date.now()
+    energyN = Math.min(EN_MAX, energyN + n)
+    saveEnergy()
+  }
+  // 尝试开局/下一关/重试：耗 1 点体力，不够则弹补充面板
+  function tryBegin (action) {
+    loadEnergy()
+    if (energyN <= 0) {
+      pendingEnergy = action
+      energyOpen = true
+      track('energy_empty', { level })
+      return false
+    }
+    if (energyN === EN_MAX) energyTs = Date.now()
+    energyN--
+    saveEnergy()
+    return true
+  }
+  function resumePending () {
+    const act = pendingEnergy
+    pendingEnergy = null
+    energyOpen = false
+    if (!act) return
+    if (!tryBegin(act)) return
+    if (act === 'start') startGame()
+    else if (act === 'next') nextLevel()
+    else if (act === 'retry') resetGame()
+  }
+  function energyEta () {
+    if (energyN >= EN_MAX) return ''
+    const left = Math.max(0, energyTs + EN_REGEN_MS - Date.now())
+    const m = Math.floor(left / 60000)
+    const sec = Math.floor((left % 60000) / 1000)
+    return m + ':' + (sec < 10 ? '0' : '') + sec
+  }
+  loadEnergy()
   let tutStep = (!storage.get('tut') && level === 1) ? 1 : 0
   let tutBtnRect = null
   let rankOpen = false
@@ -268,6 +335,7 @@ export function createGame (deps) {
     if (storage.get('day') !== today) {
       storage.set('day', today)
       feedLeft = Math.min(9, feedLeft + 1)
+      grantEnergy(2)
       const key = TOOLS[Math.floor(Math.random() * TOOLS.length)].key
       toolUses[key]++
       dailyTool = TOOLS.find(t => t.key === key)
@@ -561,6 +629,14 @@ export function createGame (deps) {
       scoop(pick)
       return true
     }
+    if (key === 'energy') {
+      grantEnergy(2)
+      floats.push({ x: W / 2, y: H * 0.3, text: '⚡ 体力 +2', t: 0 })
+      track('energy_ad', { level })
+      sfx('match')
+      resumePending()
+      return true
+    }
     if (key === 'feed') {
       feedLeft = Math.min(9, feedLeft + 3)
       floats.push({ x: W / 2, y: H * 0.3, text: '🍚 鱼食 +3', t: 0 })
@@ -600,8 +676,13 @@ export function createGame (deps) {
   function onTap (sx, sy) {
     if (!muted) startBgm()
     if (adState) return
+    if (energyOpen) {
+      if (inRect(energyAdRect, sx, sy)) requestAd('energy')
+      else if (inRect(energyCloseRect, sx, sy)) { energyOpen = false; pendingEnergy = null }
+      return
+    }
     if (state === 'title') {
-      if (inRect(titleStartRect, sx, sy)) startGame()
+      if (inRect(titleStartRect, sx, sy)) { if (tryBegin('start')) startGame() }
       return
     }
     if (dailyOpen) {
@@ -630,8 +711,8 @@ export function createGame (deps) {
         return
       }
       if (inRect(restartRect, sx, sy)) {
-        if (state === 'win') nextLevel()
-        else resetGame()
+        if (state === 'win') { if (tryBegin('next')) nextLevel() }
+        else { if (tryBegin('retry')) resetGame() }
       }
       return
     }
@@ -1168,6 +1249,22 @@ export function createGame (deps) {
       ctx.fillStyle = theme.sub
       ctx.font = '12.5px sans-serif'
       ctx.fillText('四大夜市摊位轮换 · 好友排行榜', W / 2, H * 0.55 + ph + 30)
+      // 体力胶囊
+      const enTxt = '⚡ 体力 ' + energyN + '/' + EN_MAX + (energyN < EN_MAX ? ' · 下一点 ' + energyEta() : '')
+      ctx.font = 'bold 13px sans-serif'
+      const enW = Math.max(120, ctx.measureText(enTxt).width + 30)
+      const enY = H * 0.55 + ph + 50
+      ctx.fillStyle = 'rgba(255,250,240,0.92)'
+      rr2(W / 2 - enW / 2, enY, enW, 28, 14)
+      ctx.fill()
+      ctx.strokeStyle = energyN > 0 ? '#e8b070' : '#ff8a70'
+      ctx.lineWidth = 2
+      rr2(W / 2 - enW / 2, enY, enW, 28, 14)
+      ctx.stroke()
+      ctx.fillStyle = energyN > 0 ? '#7a5636' : '#d05540'
+      ctx.fillText(enTxt, W / 2, enY + 15)
+      if (energyOpen && !adState) drawEnergyPanel()
+      if (adState) drawAdModal()
       return
     }
 
@@ -1184,7 +1281,7 @@ export function createGame (deps) {
     const left = queue.length + fish.filter(f => f.state !== 'gone').length + slots.filter(s => s.state !== 'pop').length
     ctx.fillStyle = theme.sub
     ctx.font = '14px sans-serif'
-    ctx.fillText(theme.name + ' · 第 ' + level + ' 关 · 还剩 ' + left + ' / ' + TOTAL, W / 2, 68)
+    ctx.fillText(theme.name + ' · 第 ' + level + ' 关 · 还剩 ' + left + ' / ' + TOTAL + ' · ⚡' + energyN, W / 2, 68)
 
     // 左侧：分享 / 排行 / 静音
     ;[[shareRect, '📣'], [rankRect, '🏆'], [muteRect, muted ? '🔇' : '🔊']].forEach(([r, icon]) => {
@@ -1372,7 +1469,7 @@ export function createGame (deps) {
       ctx.fillText('🎁 每日礼包', W / 2, y + 44)
       ctx.font = '16px sans-serif'
       ctx.fillStyle = '#a08a70'
-      ctx.fillText('🍚 鱼食 ×1', W / 2, y + 86)
+      ctx.fillText('⚡ 体力 ×2 　🍚 鱼食 ×1', W / 2, y + 86)
       if (dailyTool) ctx.fillText(dailyTool.emoji + ' ' + dailyTool.label + ' ×1', W / 2, y + 114)
       const bw = 150; const bh = 44
       dailyBtnRect = { x: (W - bw) / 2, y: y + h - 62, w: bw, h: bh }
@@ -1448,34 +1545,6 @@ export function createGame (deps) {
       ctx.fillText('放弃本局', W / 2, giveupRect.y + 17)
     }
 
-    // ----- 模拟激励视频弹窗 -----
-    if (adState) {
-      ctx.fillStyle = 'rgba(30,25,20,0.72)'
-      ctx.fillRect(0, 0, W, H)
-      const w = Math.min(W * 0.82, 310); const h = 200
-      const x = (W - w) / 2; const y = (H - h) / 2
-      ctx.fillStyle = '#fffaf0'
-      rr2(x, y, w, h, 18)
-      ctx.fill()
-      ctx.fillStyle = '#7a5636'
-      ctx.font = 'bold 20px sans-serif'
-      ctx.fillText('📺 广告位预留', W / 2, y + 44)
-      ctx.fillStyle = '#a08a70'
-      ctx.font = '13px sans-serif'
-      ctx.fillText('正式版此处播放微信激励视频', W / 2, y + 74)
-      ctx.fillText('观看完成后发放道具', W / 2, y + 94)
-      const bw = w - 60
-      ctx.fillStyle = '#f0e0c8'
-      rr2(x + 30, y + 124, bw, 14, 7)
-      ctx.fill()
-      ctx.fillStyle = '#7cb85c'
-      rr2(x + 30, y + 124, bw * Math.min(1, adState.t / 3), 14, 7)
-      ctx.fill()
-      ctx.fillStyle = '#a08a70'
-      ctx.font = '12px sans-serif'
-      ctx.fillText('模拟播放 ' + Math.max(0, Math.ceil(3 - adState.t)) + 's', W / 2, y + 162)
-    }
-
     // ----- 结算 -----
     if (state === 'win' || state === 'lose') {
       ctx.fillStyle = 'rgba(80,55,30,0.5)'
@@ -1527,6 +1596,13 @@ export function createGame (deps) {
         ctx.fillText('Banner 广告位（正式版由微信展示）', W / 2, H - bnH / 2 - 12)
       }
     }
+
+    // ----- 体力不足面板（可叠加在结算之上） -----
+    if (energyOpen && !adState) drawEnergyPanel()
+
+    // ----- 模拟激励视频弹窗（最上层） -----
+    if (adState) drawAdModal()
+
     // 胜利彩带（最顶层）
     confetti.forEach(cf => {
       ctx.save()
@@ -1539,11 +1615,92 @@ export function createGame (deps) {
     })
   }
 
+  // ---------- 体力不足面板 ----------
+  function drawEnergyPanel () {
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = 'rgba(80,55,30,0.55)'
+    ctx.fillRect(0, 0, W, H)
+    const w = Math.min(W * 0.84, 320); const h = 262
+    const x = (W - w) / 2; const y = (H - h) / 2
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,0.4)'
+    ctx.shadowBlur = 20
+    ctx.fillStyle = '#fffaf0'
+    rr2(x, y, w, h, 20)
+    ctx.fill()
+    ctx.restore()
+    ctx.fillStyle = '#7a5636'
+    ctx.font = 'bold 24px sans-serif'
+    ctx.fillText('⚡ 体力不足', W / 2, y + 44)
+    // 体力点
+    for (let i = 0; i < EN_MAX; i++) {
+      const dx = W / 2 + (i - (EN_MAX - 1) / 2) * 30
+      ctx.font = '20px sans-serif'
+      ctx.globalAlpha = i < energyN ? 1 : 0.22
+      ctx.fillText('⚡', dx, y + 80)
+      ctx.globalAlpha = 1
+    }
+    ctx.fillStyle = '#a08a70'
+    ctx.font = '13px sans-serif'
+    ctx.fillText('体力每 20 分钟恢复 1 点', W / 2, y + 110)
+    const eta = energyEta()
+    if (eta) ctx.fillText('下一点恢复：' + eta, W / 2, y + 130)
+    const bw = w - 60; const bh = 50
+    energyAdRect = { x: (W - bw) / 2, y: y + 150, w: bw, h: bh }
+    ctx.save()
+    ctx.shadowColor = 'rgba(124,184,92,0.5)'
+    ctx.shadowBlur = 10
+    ctx.fillStyle = '#7cb85c'
+    rr2(energyAdRect.x, energyAdRect.y, bw, bh, 25)
+    ctx.fill()
+    ctx.restore()
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 19px sans-serif'
+    ctx.fillText('📺 看广告 +2 体力', W / 2, energyAdRect.y + bh / 2 + 1)
+    energyCloseRect = { x: (W - 120) / 2, y: y + h - 48, w: 120, h: 34 }
+    ctx.fillStyle = '#b8a894'
+    ctx.font = '15px sans-serif'
+    ctx.fillText('先休息一下', W / 2, energyCloseRect.y + 17)
+  }
+
+  // ---------- 模拟激励视频弹窗 ----------
+  function drawAdModal () {
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = 'rgba(30,25,20,0.72)'
+    ctx.fillRect(0, 0, W, H)
+    const w = Math.min(W * 0.82, 310); const h = 200
+    const x = (W - w) / 2; const y = (H - h) / 2
+    ctx.fillStyle = '#fffaf0'
+    rr2(x, y, w, h, 18)
+    ctx.fill()
+    ctx.fillStyle = '#7a5636'
+    ctx.font = 'bold 20px sans-serif'
+    ctx.fillText('📺 广告位预留', W / 2, y + 44)
+    ctx.fillStyle = '#a08a70'
+    ctx.font = '13px sans-serif'
+    ctx.fillText('正式版此处播放微信激励视频', W / 2, y + 74)
+    ctx.fillText('观看完成后发放道具', W / 2, y + 94)
+    const bw = w - 60
+    ctx.fillStyle = '#f0e0c8'
+    rr2(x + 30, y + 124, bw, 14, 7)
+    ctx.fill()
+    ctx.fillStyle = '#7cb85c'
+    rr2(x + 30, y + 124, bw * Math.min(1, adState.t / 3), 14, 7)
+    ctx.fill()
+    ctx.fillStyle = '#a08a70'
+    ctx.font = '12px sans-serif'
+    ctx.fillText('模拟播放 ' + Math.max(0, Math.ceil(3 - adState.t)) + 's', W / 2, y + 162)
+  }
+
   // ---------- 主循环 ----------
   let last = -1
+  let enChk = 0
   function frame (now) {
     const dt = last < 0 ? 1 / 60 : Math.min(0.05, (now - last) / 1000)
     last = now
+    if (now - enChk > 1000) { enChk = now; if (energyN < EN_MAX) loadEnergy() }
     bubs.forEach(b => { b.t += dt })
     bubs = bubs.filter(b => b.t < 1)
     // 主题动效

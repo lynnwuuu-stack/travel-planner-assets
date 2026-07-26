@@ -32,16 +32,17 @@ function ell (g, x, y, rx, ry, fill, stroke, lw) {
 export function drawGoldfish (g, S, sway) {
   const u = S / 256
   const sw = sway * 16 * u
-  // 双尾（后画身体盖住根部）
+  // 双尾（后画身体盖住根部，宽大飘逸）
   const tail = (dir) => {
     const grd = g.createLinearGradient(110 * u, 128 * u, 20 * u, 128 * u)
     grd.addColorStop(0, 'rgba(240,90,30,0.95)')
     grd.addColorStop(1, 'rgba(255,150,90,0.55)')
     g.fillStyle = grd
     g.beginPath()
-    g.moveTo(108 * u, 128 * u + dir * 8 * u)
-    g.quadraticCurveTo(60 * u, (128 + dir * 34) * u + sw, 24 * u, (128 + dir * 58) * u + sw * 1.6)
-    g.quadraticCurveTo(52 * u, (128 + dir * 26) * u + sw, 100 * u, (128 + dir * 2) * u)
+    g.moveTo(110 * u, 128 * u + dir * 12 * u)
+    g.quadraticCurveTo(58 * u, (128 + dir * 44) * u + sw, 22 * u, (128 + dir * 64) * u + sw * 1.6)
+    g.quadraticCurveTo(40 * u, (128 + dir * 30) * u + sw, 44 * u, (128 + dir * 12) * u + sw * 0.6)
+    g.quadraticCurveTo(70 * u, (128 + dir * 10) * u + sw * 0.3, 102 * u, 128 * u)
     g.closePath()
     g.fill()
     // 尾纹
@@ -70,8 +71,8 @@ export function drawGoldfish (g, S, sway) {
   g.strokeStyle = 'rgba(190,60,10,0.55)'
   g.lineWidth = 3 * u
   g.stroke()
-  // 白肚
-  ell(g, 158 * u, 150 * u, 34 * u, 13 * u, 'rgba(255,244,230,0.8)')
+  // 白肚（贴身体下缘，柔和）
+  ell(g, 148 * u, 156 * u, 26 * u, 9 * u, 'rgba(255,244,230,0.55)')
   // 侧鳍（俯视左右各一）
   const fin = (dir) => {
     g.fillStyle = 'rgba(255,150,90,0.8)'
@@ -447,6 +448,87 @@ export function drawKoi (g, S, sway) {
   gloss(g, 168 * u, 106 * u, 30 * u, 12 * u, -0.2, 0.5)
 }
 
+// ---------- 🦀 小螃蟹（横着走！） ----------
+export function drawCrab (g, S, sway) {
+  const u = S / 256
+  const claw = sway * 0.15
+  // 六条腿（三对，随 sway 摆）
+  g.strokeStyle = '#d05a30'
+  g.lineWidth = 7 * u
+  g.lineCap = 'round'
+  for (let i = 0; i < 3; i++) {
+    ;[-1, 1].forEach(d => {
+      const bx = 110 * u - i * 22 * u
+      const by = (128 + d * 40) * u
+      const wig = Math.sin(i * 2 + (d > 0 ? 0 : 1.5)) * 4 * u + sway * d * 5 * u
+      g.beginPath()
+      g.moveTo(bx, by)
+      g.quadraticCurveTo(bx - 14 * u, by + d * 22 * u, bx - 20 * u + wig, by + d * 38 * u)
+      g.stroke()
+    })
+  }
+  // 两只大钳（前方，随 sway 开合）
+  ;[-1, 1].forEach(d => {
+    const ax = 178 * u
+    const ay = (128 + d * 42) * u
+    // 臂
+    g.strokeStyle = '#e0662f'
+    g.lineWidth = 12 * u
+    g.beginPath()
+    g.moveTo(150 * u, (128 + d * 30) * u)
+    g.quadraticCurveTo(168 * u, (128 + d * 44) * u, ax, ay)
+    g.stroke()
+    // 钳（缺口朝前）
+    const cg = g.createRadialGradient(ax + 6 * u, ay - 4 * u, 2 * u, ax + 10 * u, ay, 26 * u)
+    cg.addColorStop(0, '#ff9a68')
+    cg.addColorStop(1, '#d84f22')
+    g.fillStyle = cg
+    g.beginPath()
+    g.arc(ax + 10 * u, ay, 21 * u, (0.45 + claw) * d, (Math.PI * 2 - (0.45 + claw)) * d, d < 0)
+    g.lineTo(ax + 10 * u, ay)
+    g.closePath()
+    g.fill()
+    g.strokeStyle = 'rgba(160,50,15,0.6)'
+    g.lineWidth = 2.5 * u
+    g.stroke()
+  })
+  // 壳身（宽椭圆）
+  const body = g.createRadialGradient(122 * u, 108 * u, 6 * u, 128 * u, 130 * u, 66 * u)
+  body.addColorStop(0, '#ff9560')
+  body.addColorStop(0.65, '#ef6a33')
+  body.addColorStop(1, '#c94d1e')
+  g.save()
+  g.translate(124 * u, 128 * u)
+  g.scale(1.25, 1)
+  g.beginPath()
+  g.arc(0, 0, 46 * u, 0, Math.PI * 2)
+  g.restore()
+  g.fillStyle = body
+  g.fill()
+  g.strokeStyle = 'rgba(150,45,12,0.6)'
+  g.lineWidth = 3 * u
+  g.stroke()
+  // 壳纹（浅弧）
+  g.strokeStyle = 'rgba(255,200,170,0.4)'
+  g.lineWidth = 3 * u
+  g.beginPath(); g.arc(118 * u, 122 * u, 26 * u, -2.4, -0.6); g.stroke()
+  g.beginPath(); g.arc(122 * u, 136 * u, 32 * u, 0.6, 2.2); g.stroke()
+  // 眼柄 + 眼睛（前缘两侧）
+  ;[-1, 1].forEach(d => {
+    g.strokeStyle = '#c94d1e'
+    g.lineWidth = 4 * u
+    g.beginPath()
+    g.moveTo(166 * u, (128 + d * 14) * u)
+    g.lineTo(180 * u, (128 + d * 20) * u)
+    g.stroke()
+    g.fillStyle = '#2c1a12'
+    g.beginPath(); g.arc(184 * u, (128 + d * 21) * u, 7 * u, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#fff'
+    g.beginPath(); g.arc(182 * u, (126 + d * 21) * u, 2.6 * u, 0, Math.PI * 2); g.fill()
+  })
+  gloss(g, 112 * u, 108 * u, 26 * u, 12 * u, -0.3, 0.4)
+}
+
 // ---------- 注册表 ----------
 // r: 命中/碰撞半径(逻辑px)  speed: 游速  spin: 转向活跃度
 export const CREATURES = [
@@ -455,5 +537,6 @@ export const CREATURES = [
   { key: 'turtle',    name: '小乌龟', draw: drawTurtle,     r: 33, speed: 10, spin: 0.5, tint: '#e2f0d4', line: '#5d8c42' },
   { key: 'tadpole',   name: '蝌蚪',   draw: drawTadpole,    r: 20, speed: 46, spin: 1.8, tint: '#d8dbe4', line: '#33363f' },
   { key: 'shrimp',    name: '小河虾', draw: drawRiverShrimp, r: 27, speed: 32, spin: 1.4, tint: '#ffe7db', line: '#e87854' },
-  { key: 'koi',       name: '小锦鲤', draw: drawKoi,        r: 31, speed: 30, spin: 0.9, tint: '#fff2e6', line: '#d9926a' }
+  { key: 'koi',       name: '小锦鲤', draw: drawKoi,        r: 31, speed: 30, spin: 0.9, tint: '#fff2e6', line: '#d9926a' },
+  { key: 'crab',      name: '小螃蟹', draw: drawCrab,       r: 30, speed: 22, spin: 1.2, tint: '#ffe0d0', line: '#d05a30', sideways: true }
 ]

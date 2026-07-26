@@ -1,7 +1,7 @@
 // =============================================================
-// 捞鱼趣（暂定名）— 夜市捞金鱼 · 2D 版核心
-// 小生物在盆里游动，点按=捞起进托盘，三个相同消除
-// 纯 Canvas 2D，无引擎依赖；由入口注入 canvas / 音频钩子
+// 捞鱼趣（暂定名）— 夜市捞金鱼 · 2D 版核心 v2
+// 难度机制：潜水窗口（捞不到）/ 惊鱼四窜 / 鱼食限 3 次
+// 精致化：焦散光纹、波光、软阴影、回弹动画、气泡特效、暗角
 // =============================================================
 import { CREATURES } from './fishart.js'
 
@@ -11,31 +11,31 @@ export function createGame (deps) {
   ctx.scale(DPR, DPR)
 
   const TITLE = '捞鱼趣'
-  const USE_KINDS = 6
-  const PER_KIND = 6          // 每种 6 只（3 的倍数）
+  const USE_KINDS = 7
+  const PER_KIND = 9
   const MATCH = 3
   const SLOT_COUNT = 7
+  const FEED_MAX = 3
 
-  // 盆的几何
   const CX = W / 2
   const CY = Math.min(H * 0.44, H - 320)
-  const R = Math.min(W * 0.46, CY - 96)   // 水面半径
+  const R = Math.min(W * 0.46, CY - 96)
 
-  // ---------- 预渲染小生物（每种 3 帧摆尾动画） ----------
+  // ---------- 预渲染 ----------
   const SPR = 224
-  const frames = CREATURES.map(def => {
-    return [-1, 0, 1].map(sway => {
-      const c = makeCanvas(SPR, SPR)
-      def.draw(c.getContext('2d'), SPR, sway)
-      return c
-    })
-  })
-  // 托盘图标（圆底 + 生物）
+  const frames = CREATURES.map(def => [-1, 0, 1].map(sway => {
+    const c = makeCanvas(SPR, SPR)
+    def.draw(c.getContext('2d'), SPR, sway)
+    return c
+  }))
   const icons = CREATURES.map((def, k) => {
     const S = 160
     const c = makeCanvas(S, S)
     const g = c.getContext('2d')
-    g.fillStyle = def.tint
+    const grd = g.createRadialGradient(S * 0.38, S * 0.36, S * 0.08, S / 2, S / 2, S * 0.52)
+    grd.addColorStop(0, '#ffffff')
+    grd.addColorStop(1, def.tint)
+    g.fillStyle = grd
     g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 4, 0, Math.PI * 2); g.fill()
     g.lineWidth = 5
     g.strokeStyle = def.line
@@ -44,22 +44,24 @@ export function createGame (deps) {
     return c
   })
 
-  // ---------- 游戏状态 ----------
-  let fish = []      // { kind, x, y, a(朝向), t(相位), state:'swim'|'fly'|'gone', ft, fx0..身位 }
-  let slots = []     // { kind, x, state:'in'|'idle'|'pop', t }
-  let pellets = []   // 鱼食 { x, y, life }
-  let ripples = []   // { x, y, t, big }
-  let drops = []     // 水花 { x, y, vx, vy, t }
-  let nets = []      // 纸网闪现 { x, y, t }
+  // ---------- 状态 ----------
+  let fish = []
+  let slots = []
+  let pellets = []
+  let ripples = []
+  let drops = []
+  let nets = []
+  let popfx = []       // 消除气泡
   let state = 'playing'
   let restartRect = null
   let time = 0
+  let feedLeft = FEED_MAX
 
   const slotSize = Math.min((W * 0.92) / SLOT_COUNT, 56)
   const trayW = slotSize * SLOT_COUNT
   const trayX = (W - trayW) / 2
   const trayY = H - slotSize - 22
-  const feedRect = { x: W - 100, y: 78, w: 88, h: 36 }
+  const feedRect = { x: W - 116, y: 78, w: 104, h: 36 }
 
   function spawn () {
     fish = []
@@ -69,9 +71,10 @@ export function createGame (deps) {
       const j = Math.floor(Math.random() * (i + 1))
       ;[pool[i], pool[j]] = [pool[j], pool[i]]
     }
-    pool.forEach((kind, i) => {
+    pool.forEach(kind => {
       const a = Math.random() * Math.PI * 2
-      const d = Math.sqrt(Math.random()) * (R - 46)
+      const d = Math.sqrt(Math.random()) * (R - 44)
+      const surf = Math.random() < 0.6
       fish.push({
         kind,
         x: CX + Math.cos(a) * d,
@@ -79,43 +82,41 @@ export function createGame (deps) {
         a: Math.random() * Math.PI * 2,
         t: Math.random() * 10,
         state: 'swim',
-        ft: 0,
-        fx: 0, fy: 0, tx: 0, ty: 0, tScale: 1
+        surf,                          // 目标：浮/潜
+        k: surf ? 1 : 0,               // 当前浮出程度 0..1
+        flipAt: time + 2 + Math.random() * 7,
+        dart: 0,                       // 受惊剩余时间
+        ft: 0, fx: 0, fy: 0, tx: 0, ty: 0, tScale: 1
       })
     })
   }
   function resetGame () {
-    slots = []
-    pellets = []
-    ripples = []
-    drops = []
-    nets = []
+    slots = []; pellets = []; ripples = []; drops = []; nets = []; popfx = []
     state = 'playing'
     restartRect = null
+    feedLeft = FEED_MAX
     spawn()
   }
 
-  // ---------- 环境元素 ----------
-  // 灯笼光斑（水面暖光）
+  // ---------- 环境 ----------
   const lanterns = [
     { x: CX - R * 0.4, y: CY - R * 0.35, r: R * 0.5 },
     { x: CX + R * 0.45, y: CY + R * 0.25, r: R * 0.42 }
   ]
-  // 浮萍
   const weeds = []
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + 0.4
-    weeds.push({ x: CX + Math.cos(a) * R * 0.72, y: CY + Math.sin(a) * R * 0.72, s: 6 + (i % 3) * 3, ph: i })
+    weeds.push({ x: CX + Math.cos(a) * R * 0.74, y: CY + Math.sin(a) * R * 0.74, s: 6 + (i % 3) * 3, ph: i })
   }
-  // 夜市背景灯（bokeh）
   const bokeh = []
   for (let i = 0; i < 9; i++) {
-    bokeh.push({
-      x: (i * 97 + 40) % W,
-      y: (i * 53) % 90 + (i % 2 ? H - 90 : 0) * 0,
-      r: 14 + (i * 31) % 22,
-      warm: i % 3 !== 0
-    })
+    bokeh.push({ x: (i * 97 + 40) % W, y: (i * 53) % 90, r: 14 + (i * 31) % 22, warm: i % 3 !== 0 })
+  }
+  // 波光粒子
+  const sparkles = []
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2
+    sparkles.push({ x: CX + Math.cos(a) * R * (0.2 + (i % 5) * 0.15), y: CY + Math.sin(a) * R * (0.25 + (i % 4) * 0.16), ph: i * 0.9 })
   }
 
   // ---------- 交互 ----------
@@ -125,18 +126,25 @@ export function createGame (deps) {
   const slotCenterY = trayY + slotSize / 2
 
   function feed () {
+    if (feedLeft <= 0) return
+    feedLeft--
     play('click')
     const a = Math.random() * Math.PI * 2
-    const d = Math.random() * R * 0.5
+    const d = Math.random() * R * 0.45
     const fx = CX + Math.cos(a) * d
     const fy = CY + Math.sin(a) * d
     for (let i = 0; i < 6; i++) {
-      pellets.push({
-        x: fx + (Math.random() - 0.5) * 50,
-        y: fy + (Math.random() - 0.5) * 50,
-        life: 7
-      })
-      ripples.push({ x: fx, y: fy, t: 0, big: false })
+      pellets.push({ x: fx + (Math.random() - 0.5) * 56, y: fy + (Math.random() - 0.5) * 56, life: 7 })
+    }
+    ripples.push({ x: fx, y: fy, t: 0, big: true })
+    // 鱼食引诱：附近潜水的鱼上浮
+    for (const f of fish) {
+      if (f.state !== 'swim') continue
+      if (Math.hypot(f.x - fx, f.y - fy) < R * 0.66 && !f.surf) {
+        f.surf = true
+        f.flipAt = time + 6 + Math.random() * 4
+        ripples.push({ x: f.x, y: f.y, t: 0, big: false })
+      }
     }
   }
 
@@ -148,19 +156,16 @@ export function createGame (deps) {
     }
     if (inRect(feedRect, sx, sy)) { feed(); return }
     if (slots.length + flyingCount() >= SLOT_COUNT) return
-    // 找命中的鱼（距离最近優先）
     let best = null; let bd = 1e9
     for (const f of fish) {
-      if (f.state !== 'swim') continue
+      if (f.state !== 'swim' || f.k < 0.7) continue   // 潜水中的捞不到
       const d = Math.hypot(sx - f.x, sy - f.y)
       if (d < CREATURES[f.kind].r * 1.35 && d < bd) { best = f; bd = d }
     }
     if (!best) {
-      // 点到水里 → 只起涟漪
       if (Math.hypot(sx - CX, sy - CY) < R) ripples.push({ x: sx, y: sy, t: 0, big: false })
       return
     }
-    // 捞起！
     const idx = slots.filter(s => s.state !== 'pop' && s.kind <= best.kind).length
     best.state = 'fly'
     best.ft = 0
@@ -178,6 +183,14 @@ export function createGame (deps) {
         vy: Math.sin(a) * (60 + Math.random() * 120) - 120,
         t: 0
       })
+    }
+    // 惊鱼：附近的鱼四窜
+    for (const f of fish) {
+      if (f.state !== 'swim' || f === best) continue
+      if (Math.hypot(f.x - best.x, f.y - best.y) < 95) {
+        f.dart = 0.9
+        f.a += (Math.random() - 0.5) * 2.5
+      }
     }
     play('click')
   }
@@ -210,17 +223,23 @@ export function createGame (deps) {
   // ---------- 更新 ----------
   function update (dt) {
     time += dt
-    // 鱼游动
     for (const f of fish) {
       if (f.state === 'swim') {
         const def = CREATURES[f.kind]
-        // 觅食：朝最近的鱼食游
+        // 浮潜切换
+        if (time > f.flipAt) {
+          f.surf = !f.surf
+          f.flipAt = time + (f.surf ? 5 + Math.random() * 5 : 3 + Math.random() * 3.5)
+          if (f.surf) ripples.push({ x: f.x, y: f.y, t: 0, big: false })
+        }
+        f.k += ((f.surf ? 1 : 0) - f.k) * Math.min(1, dt * 2.6)
+        // 觅食
         let target = null; let td = 1e9
         for (const p of pellets) {
           const d = Math.hypot(p.x - f.x, p.y - f.y)
           if (d < td) { td = d; target = p }
         }
-        if (target) {
+        if (target && f.k > 0.5) {
           const ta = Math.atan2(target.y - f.y, target.x - f.x)
           let da = ta - f.a
           while (da > Math.PI) da -= Math.PI * 2
@@ -230,7 +249,7 @@ export function createGame (deps) {
         } else {
           f.a += (Math.random() - 0.5) * def.spin * 2.2 * dt
         }
-        // 靠边转向
+        // 靠边回转
         const dc = Math.hypot(f.x - CX, f.y - CY)
         if (dc > R - def.r - 14) {
           const ta = Math.atan2(CY - f.y, CX - f.x)
@@ -239,10 +258,12 @@ export function createGame (deps) {
           while (da < -Math.PI) da += Math.PI * 2
           f.a += da * Math.min(1, dt * 3)
         }
-        const sp = def.speed * (target ? 2.2 : 1)
+        // 惊吓衰减
+        if (f.dart > 0) f.dart = Math.max(0, f.dart - dt)
+        const sp = def.speed * (target && f.k > 0.5 ? 2.2 : 1) * (1 + f.dart * 2.4) * (0.55 + 0.45 * f.k)
         f.x += Math.cos(f.a) * sp * dt
         f.y += Math.sin(f.a) * sp * dt
-        f.t += dt
+        f.t += dt * (1 + f.dart * 1.5)
       } else if (f.state === 'fly') {
         f.ft += dt / 0.45
         const k = Math.min(1, f.ft)
@@ -256,12 +277,14 @@ export function createGame (deps) {
         }
       }
     }
-    // 轻度分离（只在游动鱼之间）
+    // 分层分离（浮面一层 / 水底一层，互不相挤 → 密度大也不乱）
+    const layerOf = f => (f.k > 0.5 ? 1 : 0)
     const swimming = fish.filter(f => f.state === 'swim')
     for (let i = 0; i < swimming.length; i++) {
       for (let j = i + 1; j < swimming.length; j++) {
         const a = swimming[i]; const b = swimming[j]
-        const rr = (CREATURES[a.kind].r + CREATURES[b.kind].r) * 0.8
+        if (layerOf(a) !== layerOf(b)) continue
+        const rr = (CREATURES[a.kind].r + CREATURES[b.kind].r) * 0.78
         const dx = b.x - a.x; const dy = b.y - a.y
         const d = Math.hypot(dx, dy)
         if (d > 0 && d < rr) {
@@ -272,20 +295,17 @@ export function createGame (deps) {
         }
       }
     }
-    // 粒子们
     pellets = pellets.filter(p => (p.life -= dt) > 0)
     ripples.forEach(r => { r.t += dt })
     ripples = ripples.filter(r => r.t < 1)
     drops.forEach(d => {
-      d.t += dt
-      d.x += d.vx * dt
-      d.y += d.vy * dt
-      d.vy += 500 * dt
+      d.t += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 500 * dt
     })
     drops = drops.filter(d => d.t < 0.7)
     nets.forEach(n => { n.t += dt })
     nets = nets.filter(n => n.t < 0.35)
-    // 随机环境涟漪
+    popfx.forEach(p => { p.t += dt; p.y -= 40 * dt })
+    popfx = popfx.filter(p => p.t < 0.6)
     if (Math.random() < dt * 0.7) {
       const a = Math.random() * Math.PI * 2
       const d = Math.random() * R * 0.8
@@ -300,10 +320,16 @@ export function createGame (deps) {
       if (s.x === null) s.x = tx
       s.x += (tx - s.x) * Math.min(1, dt * 14)
       if (s.state === 'in') {
-        s.t += dt / 0.15
+        s.t += dt / 0.28
         if (s.t >= 1) { s.state = 'idle'; s.t = 1 }
       } else if (s.state === 'pop') {
-        s.t += dt / 0.22
+        s.t += dt / 0.24
+        if (s.t >= 0.5 && !s.fx) {
+          s.fx = true
+          for (let b = 0; b < 5; b++) {
+            popfx.push({ x: s.x + (Math.random() - 0.5) * slotSize, y: slotCenterY - 8, r: 3 + Math.random() * 4, t: 0 })
+          }
+        }
         if (s.t >= 1) { slots.splice(i, 1); popDone = true }
       }
     }
@@ -320,15 +346,51 @@ export function createGame (deps) {
     ctx.arcTo(x, y, x + w, y, r)
     ctx.closePath()
   }
+  const easeOutBack = k => {
+    const c1 = 1.70158; const c3 = c1 + 1
+    return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2)
+  }
+
+  function drawCreature (f) {
+    const def = CREATURES[f.kind]
+    const depth = f.k
+    const size = def.r * 2.9 * (0.78 + 0.22 * depth) * (f.state === 'fly' ? f.tScale : 1)
+    const rot = f.a + (def.sideways ? Math.PI / 2 : 0)
+    // 软阴影（潜得越深影子越淡越近）
+    if (f.state === 'swim') {
+      const sr = def.r * (0.8 + 0.3 * depth)
+      const sx = f.x + 4 + 4 * depth
+      const sy = f.y + 6 + 5 * depth
+      const sg = ctx.createRadialGradient(sx, sy, sr * 0.2, sx, sy, sr)
+      sg.addColorStop(0, 'rgba(8,35,50,' + (0.16 + 0.1 * depth) + ')')
+      sg.addColorStop(1, 'rgba(8,35,50,0)')
+      ctx.fillStyle = sg
+      ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill()
+    }
+    const fi = [0, 1, 2, 1][Math.floor((f.t * 6 + f.kind) % 4)]
+    ctx.save()
+    ctx.globalAlpha = 0.4 + 0.6 * depth
+    ctx.translate(f.x, f.y)
+    ctx.rotate(rot)
+    ctx.drawImage(frames[f.kind][fi], -size / 2, -size / 2, size, size)
+    ctx.restore()
+    // 潜水的罩一层水色
+    if (depth < 0.85 && f.state === 'swim') {
+      ctx.save()
+      ctx.globalAlpha = (1 - depth) * 0.5
+      ctx.fillStyle = '#3d9db2'
+      ctx.beginPath(); ctx.arc(f.x, f.y, size * 0.52, 0, Math.PI * 2); ctx.fill()
+      ctx.restore()
+    }
+  }
 
   function render () {
-    // ----- 夜市背景 -----
+    // 夜市背景
     const bg = ctx.createLinearGradient(0, 0, 0, H)
     bg.addColorStop(0, '#232840')
     bg.addColorStop(1, '#39304a')
     ctx.fillStyle = bg
     ctx.fillRect(0, 0, W, H)
-    // 暖色 bokeh 灯
     bokeh.forEach((b, i) => {
       const tw = 0.5 + 0.5 * Math.sin(time * 1.2 + i * 1.7)
       const g2 = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, b.r)
@@ -338,39 +400,62 @@ export function createGame (deps) {
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill()
     })
 
-    // ----- 搪瓷盆 -----
-    // 盆外圈（白搪瓷 + 蓝边）
+    // 搪瓷盆
     ctx.fillStyle = '#f4f1e8'
     ctx.beginPath(); ctx.arc(CX, CY, R + 26, 0, Math.PI * 2); ctx.fill()
     ctx.strokeStyle = '#3f6bb5'
     ctx.lineWidth = 6
     ctx.beginPath(); ctx.arc(CX, CY, R + 23, 0, Math.PI * 2); ctx.stroke()
-    ctx.strokeStyle = 'rgba(0,0,0,0.12)'
+    ctx.strokeStyle = 'rgba(0,0,0,0.14)'
     ctx.lineWidth = 3
     ctx.beginPath(); ctx.arc(CX, CY, R + 26, 0, Math.PI * 2); ctx.stroke()
     // 水
     const water = ctx.createRadialGradient(CX - R * 0.3, CY - R * 0.35, R * 0.1, CX, CY, R * 1.05)
     water.addColorStop(0, '#63c7c9')
     water.addColorStop(0.7, '#3d9db2')
-    water.addColorStop(1, '#2c7d96')
+    water.addColorStop(1, '#26708a')
     ctx.fillStyle = water
     ctx.beginPath(); ctx.arc(CX, CY, R, 0, Math.PI * 2); ctx.fill()
-    // 盆内缘阴影
-    ctx.strokeStyle = 'rgba(20,60,80,0.35)'
+    ctx.strokeStyle = 'rgba(15,50,70,0.4)'
     ctx.lineWidth = 10
     ctx.beginPath(); ctx.arc(CX, CY, R - 4, 0, Math.PI * 2); ctx.stroke()
-    // 灯笼光斑
+    // 迎光水线（左上）
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)'
+    ctx.lineWidth = 5
+    ctx.beginPath(); ctx.arc(CX, CY, R - 10, -2.6, -0.9); ctx.stroke()
+
     ctx.save()
     ctx.beginPath(); ctx.arc(CX, CY, R, 0, Math.PI * 2); ctx.clip()
+    // 灯笼光斑
     lanterns.forEach((l, i) => {
       const wob = Math.sin(time * 0.8 + i * 2) * 8
       const g2 = ctx.createRadialGradient(l.x + wob, l.y, 4, l.x + wob, l.y, l.r)
-      g2.addColorStop(0, 'rgba(255,190,120,0.22)')
+      g2.addColorStop(0, 'rgba(255,190,120,0.2)')
       g2.addColorStop(1, 'rgba(255,190,120,0)')
       ctx.fillStyle = g2
       ctx.beginPath(); ctx.arc(l.x + wob, l.y, l.r, 0, Math.PI * 2); ctx.fill()
     })
-
+    // 焦散光纹（缓慢漂移的浅色弧网）
+    ctx.strokeStyle = 'rgba(255,255,255,0.07)'
+    ctx.lineWidth = 14
+    for (let i = 0; i < 5; i++) {
+      const ox = Math.sin(time * 0.25 + i * 1.9) * R * 0.25
+      const oy = Math.cos(time * 0.2 + i * 1.3) * R * 0.22
+      ctx.beginPath()
+      ctx.arc(CX + ox, CY + oy, R * (0.3 + i * 0.16), i, i + 1.8)
+      ctx.stroke()
+    }
+    // 波光粒子
+    sparkles.forEach(s => {
+      const tw = Math.max(0, Math.sin(time * 1.6 + s.ph))
+      if (tw <= 0.05) return
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.35 * tw) + ')'
+      ctx.save()
+      ctx.translate(s.x, s.y)
+      ctx.scale(2.4, 1)
+      ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, Math.PI * 2); ctx.fill()
+      ctx.restore()
+    })
     // 浮萍
     weeds.forEach(wd => {
       const wob = Math.sin(time * 0.6 + wd.ph) * 4
@@ -379,7 +464,6 @@ export function createGame (deps) {
       ctx.fillStyle = 'rgba(140,215,130,0.9)'
       ctx.beginPath(); ctx.arc(wd.x + wob + wd.s * 0.7, wd.y - wd.s * 0.5, wd.s * 0.6, 0, Math.PI * 2); ctx.fill()
     })
-
     // 鱼食
     pellets.forEach(p => {
       ctx.fillStyle = '#b8865a'
@@ -388,29 +472,10 @@ export function createGame (deps) {
       ctx.lineWidth = 1.5
       ctx.stroke()
     })
-
-    // ----- 鱼（影子 + 本体，游动的在水里裁剪内） -----
-    const order = fish.filter(f => f.state === 'swim')
-    for (const f of order) {
-      const def = CREATURES[f.kind]
-      const size = def.r * 2.9
-      // 水底影子
-      ctx.save()
-      ctx.translate(f.x + 5, f.y + 8)
-      ctx.rotate(f.a)
-      ctx.scale(1, 0.85)
-      ctx.fillStyle = 'rgba(10,40,55,0.22)'
-      ctx.beginPath(); ctx.arc(0, 0, def.r * 0.95, 0, Math.PI * 2); ctx.fill()
-      ctx.restore()
-      // 本体（3 帧摆尾）
-      const fi = [0, 1, 2, 1][Math.floor((f.t * 6 + f.kind) % 4)]
-      ctx.save()
-      ctx.translate(f.x, f.y)
-      ctx.rotate(f.a)
-      ctx.drawImage(frames[f.kind][fi], -size / 2, -size / 2, size, size)
-      ctx.restore()
-    }
-
+    // 生物：先画潜水层，再画浮面层
+    const swimming = fish.filter(f => f.state === 'swim')
+    swimming.filter(f => f.k <= 0.5).forEach(drawCreature)
+    swimming.filter(f => f.k > 0.5).forEach(drawCreature)
     // 涟漪
     ripples.forEach(r => {
       const k = r.t
@@ -419,9 +484,9 @@ export function createGame (deps) {
       ctx.lineWidth = r.big ? 3 : 2
       ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, Math.PI * 2); ctx.stroke()
     })
-    ctx.restore() // 结束水面裁剪
+    ctx.restore()
 
-    // 水花（可飞出盆）
+    // 水花
     drops.forEach(d => {
       ctx.fillStyle = 'rgba(160,225,235,' + (0.85 * (1 - d.t / 0.7)) + ')'
       ctx.beginPath(); ctx.arc(d.x, d.y, 3.2, 0, Math.PI * 2); ctx.fill()
@@ -437,28 +502,16 @@ export function createGame (deps) {
       ctx.strokeStyle = 'rgba(255,244,224,0.55)'
       ctx.lineWidth = 1.5
       for (let i = -2; i <= 2; i++) {
-        ctx.beginPath()
-        ctx.moveTo(n.x - 30, n.y + i * 12)
-        ctx.lineTo(n.x + 30, n.y + i * 12)
-        ctx.stroke()
-        ctx.beginPath()
-        ctx.moveTo(n.x + i * 12, n.y - 30)
-        ctx.lineTo(n.x + i * 12, n.y + 30)
-        ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(n.x - 30, n.y + i * 12); ctx.lineTo(n.x + 30, n.y + i * 12); ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(n.x + i * 12, n.y - 30); ctx.lineTo(n.x + i * 12, n.y + 30); ctx.stroke()
       }
-      // 网柄
       ctx.strokeStyle = '#e8b070'
       ctx.lineWidth = 7
-      ctx.beginPath()
-      ctx.moveTo(n.x + 28, n.y + 24)
-      ctx.lineTo(n.x + 62, n.y + 58)
-      ctx.stroke()
+      ctx.beginPath(); ctx.moveTo(n.x + 28, n.y + 24); ctx.lineTo(n.x + 62, n.y + 58); ctx.stroke()
       ctx.restore()
     })
-
-    // ----- 飞行中的鱼（最上层） -----
-    for (const f of fish) {
-      if (f.state !== 'fly') continue
+    // 飞行中的鱼
+    fish.filter(f => f.state === 'fly').forEach(f => {
       const def = CREATURES[f.kind]
       const size = def.r * 2.9 * f.tScale
       ctx.save()
@@ -466,65 +519,99 @@ export function createGame (deps) {
       ctx.rotate(-0.3)
       ctx.drawImage(frames[f.kind][1], -size / 2, -size / 2, size, size)
       ctx.restore()
-    }
+    })
+    // 消除气泡
+    popfx.forEach(p => {
+      const k = p.t / 0.6
+      ctx.strokeStyle = 'rgba(255,214,150,' + (0.9 * (1 - k)) + ')'
+      ctx.lineWidth = 2
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1 + k), 0, Math.PI * 2); ctx.stroke()
+    })
+
+    // 暗角
+    const vig = ctx.createRadialGradient(CX, H * 0.45, R * 0.9, CX, H * 0.45, Math.max(W, H) * 0.75)
+    vig.addColorStop(0, 'rgba(10,12,30,0)')
+    vig.addColorStop(1, 'rgba(10,12,30,0.34)')
+    ctx.fillStyle = vig
+    ctx.fillRect(0, 0, W, H)
 
     // ----- HUD -----
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,0.45)'
+    ctx.shadowBlur = 8
+    ctx.shadowOffsetY = 2
     ctx.fillStyle = '#ffeed6'
     ctx.font = 'bold 26px sans-serif'
-    ctx.fillText(TITLE, W / 2, 40)
+    ctx.fillText('🏮 ' + TITLE + ' 🏮', W / 2, 40)
+    ctx.restore()
     const left = fish.filter(f => f.state !== 'gone').length + slots.filter(s => s.state !== 'pop').length
-    ctx.fillStyle = 'rgba(255,238,214,0.65)'
+    ctx.fillStyle = 'rgba(255,238,214,0.6)'
     ctx.font = '14px sans-serif'
     ctx.fillText('缸里还剩 ' + left + ' 只', W / 2, 68)
 
-    // 撒鱼食按钮
-    ctx.fillStyle = 'rgba(255,250,240,0.95)'
+    // 撒鱼食按钮（带剩余次数）
+    const feedOn = feedLeft > 0
+    ctx.fillStyle = feedOn ? 'rgba(255,250,240,0.95)' : 'rgba(160,158,150,0.55)'
     rr2(feedRect.x, feedRect.y, feedRect.w, feedRect.h, feedRect.h / 2)
     ctx.fill()
-    ctx.strokeStyle = '#e8b070'
+    ctx.strokeStyle = feedOn ? '#e8b070' : '#8a887e'
     ctx.lineWidth = 2.5
     rr2(feedRect.x + 1.5, feedRect.y + 1.5, feedRect.w - 3, feedRect.h - 3, (feedRect.h - 3) / 2)
     ctx.stroke()
-    ctx.fillStyle = '#7a5636'
-    ctx.font = 'bold 15px sans-serif'
-    ctx.fillText('🍚 撒鱼食', feedRect.x + feedRect.w / 2, feedRect.y + feedRect.h / 2 + 1)
+    ctx.fillStyle = feedOn ? '#7a5636' : '#55534c'
+    ctx.font = 'bold 14px sans-serif'
+    ctx.fillText('🍚 撒鱼食 ×' + feedLeft, feedRect.x + feedRect.w / 2, feedRect.y + feedRect.h / 2 + 1)
 
-    // 托盘
-    ctx.fillStyle = 'rgba(255,250,240,0.96)'
+    // 托盘（渐变卡片 + 内嵌槽）
+    const tg = ctx.createLinearGradient(0, trayY - 12, 0, trayY + slotSize + 12)
+    tg.addColorStop(0, '#fffdf6')
+    tg.addColorStop(1, '#f3e6cd')
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,0.35)'
+    ctx.shadowBlur = 14
+    ctx.shadowOffsetY = 4
+    ctx.fillStyle = tg
     rr2(trayX - 12, trayY - 12, trayW + 24, slotSize + 24, 16)
     ctx.fill()
+    ctx.restore()
     ctx.strokeStyle = '#e8b070'
-    ctx.lineWidth = 3
+    ctx.lineWidth = 2.5
     rr2(trayX - 12, trayY - 12, trayW + 24, slotSize + 24, 16)
     ctx.stroke()
     for (let i = 0; i < SLOT_COUNT; i++) {
-      ctx.fillStyle = '#f5e8d0'
+      ctx.fillStyle = '#ecd9b8'
       rr2(trayX + i * slotSize + 3, trayY + 3, slotSize - 6, slotSize - 6, 10)
       ctx.fill()
+      ctx.fillStyle = '#f8ecd6'
+      rr2(trayX + i * slotSize + 3, trayY + 5.5, slotSize - 6, slotSize - 8.5, 10)
+      ctx.fill()
     }
-    // 槽位内容
     slots.forEach(s => {
       let sc = slotSize - 6
       let alpha = 1
-      if (s.state === 'in') sc *= 0.4 + 0.6 * s.t
+      if (s.state === 'in') sc *= 0.4 + 0.6 * easeOutBack(s.t)
       if (s.state === 'pop') { sc *= 1 + 0.5 * s.t; alpha = 1 - s.t }
       ctx.save()
-      ctx.globalAlpha = alpha
+      ctx.globalAlpha = Math.max(0, alpha)
       ctx.drawImage(icons[s.kind], s.x - sc / 2, slotCenterY - sc / 2, sc, sc)
       ctx.restore()
     })
 
     // 结算
     if (state !== 'playing') {
-      ctx.fillStyle = 'rgba(15,20,40,0.6)'
+      ctx.fillStyle = 'rgba(15,20,40,0.62)'
       ctx.fillRect(0, 0, W, H)
       const w = Math.min(W * 0.8, 300); const h = 190
       const x = (W - w) / 2; const y = (H - h) / 2
+      ctx.save()
+      ctx.shadowColor = 'rgba(0,0,0,0.4)'
+      ctx.shadowBlur = 20
       ctx.fillStyle = '#fffaf0'
       rr2(x, y, w, h, 20)
       ctx.fill()
+      ctx.restore()
       ctx.fillStyle = '#7a5636'
       ctx.font = 'bold 27px sans-serif'
       ctx.fillText(state === 'win' ? '一网打尽！🎉' : '小桶装满了…', W / 2, y + 58)

@@ -104,71 +104,116 @@ function fin (g, u, x, y, rot, len, wid, rgba0, rgba1, rays) {
 }
 
 // ---------- 🐠 红金鱼（琉金） ----------
+// ---------- 🐠 红金鱼（琉金：圆鼓身 + 双层大飘尾） ----------
 export function drawGoldfish (g, S, sway) {
   const u = S / 256
-  const sw = sway * 15 * u
-  // 双飘尾（半透，带鳍条）
-  const lobe = (dir) => {
-    const gr = g.createLinearGradient(105 * u, 128 * u, 24 * u, 128 * u)
-    gr.addColorStop(0, 'rgba(240,100,35,0.9)')
-    gr.addColorStop(1, 'rgba(255,170,110,0.4)')
+  const sw = sway * 20 * u          // 尾尖大摆幅
+  const OUT = 'rgba(170,60,15,0.5)'
+  const rootX = 106
+  // ===== 双层大飘尾：先画外层浅橙纱尾（半透） =====
+  ;[-1, 1].forEach(dir => {
+    const gr = g.createLinearGradient(rootX * u, 128 * u, 22 * u, (128 + dir * 50) * u)
+    gr.addColorStop(0, 'rgba(255,150,80,0.62)')
+    gr.addColorStop(1, 'rgba(255,214,168,0.22)')
     g.fillStyle = gr
     g.beginPath()
-    g.moveTo(106 * u, (128 + dir * 10) * u)
-    g.quadraticCurveTo(54 * u, (128 + dir * 30) * u + sw, 26 * u, (128 + dir * 62) * u + sw * 1.6)
-    g.quadraticCurveTo(42 * u, (128 + dir * 32) * u + sw, 46 * u, (128 + dir * 14) * u + sw * 0.5)
-    g.quadraticCurveTo(72 * u, (128 + dir * 8) * u, 100 * u, 128 * u)
+    g.moveTo(rootX * u, (128 + dir * 4) * u)
+    g.quadraticCurveTo(64 * u, (128 + dir * 28) * u + sw * 0.55, 20 * u, (128 + dir * 74) * u + sw * 1.7)
+    g.quadraticCurveTo(40 * u, (128 + dir * 40) * u + sw * 0.9, 46 * u, (128 + dir * 16) * u + sw * 0.35)
+    g.quadraticCurveTo(74 * u, (128 + dir * 7) * u + sw * 0.1, rootX * u, (128 + dir * 4) * u)
     g.closePath()
     g.fill()
-    g.strokeStyle = 'rgba(190,75,20,0.35)'
+    g.strokeStyle = 'rgba(230,110,45,0.28)'
+    g.lineWidth = 2 * u
+    g.stroke()
+  })
+  // 内层深橙飘尾 + 鳍条
+  ;[-1, 1].forEach(dir => {
+    const gr = g.createLinearGradient(rootX * u, 128 * u, 34 * u, (128 + dir * 34) * u)
+    gr.addColorStop(0, 'rgba(242,92,28,0.95)')
+    gr.addColorStop(1, 'rgba(255,152,92,0.5)')
+    g.fillStyle = gr
+    g.beginPath()
+    g.moveTo(rootX * u, (128 + dir * 3) * u)
+    g.quadraticCurveTo(72 * u, (128 + dir * 18) * u + sw * 0.45, 34 * u, (128 + dir * 46) * u + sw * 1.25)
+    g.quadraticCurveTo(56 * u, (128 + dir * 24) * u + sw * 0.55, 68 * u, (128 + dir * 10) * u + sw * 0.2)
+    g.quadraticCurveTo(88 * u, (128 + dir * 4) * u, rootX * u, (128 + dir * 3) * u)
+    g.closePath()
+    g.fill()
+    g.strokeStyle = 'rgba(200,72,20,0.32)'
     g.lineWidth = 1.8 * u
-    for (let i = 1; i <= 3; i++) {
+    for (let i = 1; i <= 4; i++) {
+      const t = i / 5
       g.beginPath()
-      g.moveTo(100 * u, 128 * u + dir * 6 * u)
-      g.quadraticCurveTo(60 * u, (128 + dir * (12 + i * 8)) * u + sw, (32 + i * 4) * u, (128 + dir * (30 + i * 10)) * u + sw * 1.4)
+      g.moveTo((rootX - 2) * u, (128 + dir * 4) * u)
+      g.quadraticCurveTo(
+        (68 - t * 8) * u, (128 + dir * (10 + t * 40)) * u + sw * 0.6,
+        (44 - t * 22) * u, (128 + dir * (24 + t * 48)) * u + sw * (1.1 + t * 0.5))
       g.stroke()
     }
+  })
+  // ===== 身体：头小、身圆鼓、重心靠前的近球形 =====
+  const body = () => {
+    g.beginPath()
+    g.moveTo(214 * u, 128 * u)
+    g.bezierCurveTo(215 * u, 103 * u, 197 * u, 82 * u, 170 * u, 75 * u)
+    g.bezierCurveTo(139 * u, 68 * u, 110 * u, 85 * u, 103 * u, 112 * u)
+    g.bezierCurveTo(100 * u, 122 * u, 100 * u, 134 * u, 103 * u, 144 * u)
+    g.bezierCurveTo(110 * u, 171 * u, 139 * u, 188 * u, 170 * u, 181 * u)
+    g.bezierCurveTo(197 * u, 174 * u, 215 * u, 153 * u, 214 * u, 128 * u)
+    g.closePath()
   }
-  lobe(-1); lobe(1)
-  // 身体
-  fishPath(g, u, 212, 96, 46)
-  g.fillStyle = vol(g, 150 * u, 122 * u, 62 * u, '#ffc888', '#ff8636', '#c8500f')
+  body()
+  g.fillStyle = vol(g, 148 * u, 120 * u, 64 * u, '#ffd9a8', '#ff7a3c', '#c8420f')
   g.fill()
-  g.strokeStyle = 'rgba(140,55,10,0.55)'
+  g.strokeStyle = OUT
   g.lineWidth = 3 * u
   g.stroke()
   g.save()
-  fishPath(g, u, 212, 96, 46)
+  body()
   g.clip()
-  // 底部暗面 + 白肚
-  g.fillStyle = 'rgba(150,55,8,0.28)'
-  ell(g, 152 * u, 172 * u, 66 * u, 24 * u)
+  // 下侧暗面 + 白肚泛光 + 背脊高光带
+  g.fillStyle = 'rgba(165,48,8,0.28)'
+  ell(g, 152 * u, 178 * u, 66 * u, 26 * u)
   g.fill()
-  g.fillStyle = 'rgba(255,235,205,0.55)'
-  ell(g, 166 * u, 160 * u, 36 * u, 13 * u)
+  g.fillStyle = 'rgba(255,242,222,0.55)'
+  ell(g, 168 * u, 158 * u, 34 * u, 13 * u, 0.12)
   g.fill()
-  // 背脊高光带
-  g.fillStyle = 'rgba(255,235,190,0.4)'
-  ell(g, 158 * u, 96 * u, 44 * u, 10 * u, 0.08)
+  g.fillStyle = 'rgba(255,226,178,0.4)'
+  ell(g, 156 * u, 94 * u, 42 * u, 11 * u, 0.1)
   g.fill()
-  scales(g, u, 150, 122, 'rgba(150,60,15,0.18)', 3, 5, 7)
+  scales(g, u, 146, 124, 'rgba(185,66,16,0.16)', 3, 4, 8)
   g.restore()
-  // 背鳍（俯视中脊）
-  g.fillStyle = 'rgba(240,110,45,0.65)'
-  ell(g, 146 * u, 128 * u, 30 * u, 5 * u)
+  // ===== 背鳍：中脊立起一片，随游动轻摆 =====
+  const dgr = g.createLinearGradient(112 * u, 128 * u, 176 * u, 128 * u)
+  dgr.addColorStop(0, 'rgba(255,150,90,0.55)')
+  dgr.addColorStop(1, 'rgba(240,95,32,0.9)')
+  g.fillStyle = dgr
+  g.beginPath()
+  g.moveTo(176 * u, 128 * u)
+  g.quadraticCurveTo(150 * u, 116 * u + sw * 0.25, 112 * u, 122 * u + sw * 0.5)
+  g.quadraticCurveTo(144 * u, 131 * u + sw * 0.2, 176 * u, 128 * u)
+  g.closePath()
   g.fill()
-  // 侧鳍
-  fin(g, u, 152, 86, -1.85 - sway * 0.1, 30, 16, 'rgba(255,140,70,0.75)', 'rgba(255,190,140,0.35)', 3)
-  fin(g, u, 152, 170, 1.85 + sway * 0.1, 30, 16, 'rgba(255,140,70,0.75)', 'rgba(255,190,140,0.35)', 3)
-  // 眼睛
-  reye(g, 184 * u, 105 * u, 9 * u)
-  reye(g, 184 * u, 151 * u, 9 * u)
-  cheek(g, 202 * u, 116 * u, 8 * u)
-  cheek(g, 202 * u, 140 * u, 8 * u)
-  g.strokeStyle = 'rgba(140,55,10,0.6)'
-  g.lineWidth = 3.5 * u
-  g.beginPath(); g.arc(210 * u, 128 * u, 5 * u, -0.6, 0.6); g.stroke()
-  glint(g, 150 * u, 98 * u, 30 * u, 11 * u, -0.15, 0.45)
+  g.strokeStyle = 'rgba(255,214,170,0.5)'
+  g.lineWidth = 1.8 * u
+  g.beginPath()
+  g.moveTo(172 * u, 127 * u)
+  g.quadraticCurveTo(146 * u, 118 * u + sw * 0.25, 116 * u, 122.5 * u + sw * 0.5)
+  g.stroke()
+  // ===== 小巧胸鳍 =====
+  fin(g, u, 176, 86, -1.95 - sway * 0.14, 24, 13, 'rgba(255,140,70,0.8)', 'rgba(255,195,150,0.35)', 3)
+  fin(g, u, 176, 170, 1.95 + sway * 0.14, 24, 13, 'rgba(255,140,70,0.8)', 'rgba(255,195,150,0.35)', 3)
+  // ===== 大眼 + 腮红 + 小嘴 =====
+  reye(g, 191 * u, 103 * u, 10 * u)
+  reye(g, 191 * u, 153 * u, 10 * u)
+  cheek(g, 206 * u, 114 * u, 7 * u)
+  cheek(g, 206 * u, 142 * u, 7 * u)
+  g.strokeStyle = 'rgba(150,52,8,0.6)'
+  g.lineWidth = 3 * u
+  g.beginPath(); g.arc(211 * u, 128 * u, 4.5 * u, -0.65, 0.65); g.stroke()
+  glint(g, 150 * u, 98 * u, 32 * u, 12 * u, -0.12, 0.45)
+  glint(g, 196 * u, 112 * u, 10 * u, 6 * u, -0.3, 0.4)
 }
 
 // ---------- 🎏 小锦鲤（红白） ----------
@@ -496,343 +541,482 @@ export function drawBubblefish (g, S, sway) {
 }
 
 // ---------- 🐢 小海龟 ----------
+// ---------- 🐢 小海龟（俯视：黄绿裙边 + 草绿盾板壳 + 四鳍圆头） ----------
 export function drawTurtle (g, S, sway) {
   const u = S / 256
-  const paddle = sway * 0.16
-  const limb = (x, y, ang) => {
-    g.save()
-    g.translate(x * u, y * u)
-    g.rotate(ang + (y < 128 ? -paddle : paddle))
-    ell(g, 0, 0, 25 * u, 12 * u)
-    g.fillStyle = vol(g, -4 * u, -3 * u, 22 * u, '#b8dc96', '#8cba68', '#5d8842')
-    g.fill()
-    g.strokeStyle = 'rgba(60,100,40,0.5)'
-    g.lineWidth = 2.5 * u
-    g.stroke()
-    // 鳍状纹
-    g.strokeStyle = 'rgba(60,100,40,0.3)'
-    g.lineWidth = 1.8 * u
-    g.beginPath(); g.moveTo(-10 * u, -4 * u); g.lineTo(16 * u, -3 * u); g.stroke()
-    g.beginPath(); g.moveTo(-10 * u, 4 * u); g.lineTo(16 * u, 3 * u); g.stroke()
-    g.restore()
-  }
-  limb(94, 80, -0.85)
-  limb(94, 176, 0.85)
-  limb(176, 76, 0.85)
-  limb(176, 180, -0.85)
-  g.fillStyle = '#8cba68'
+  const paddle = sway * 0.2
+  const cx = 116; const cy = 128
+  const OUT = 'rgba(60,100,40,0.5)'
+  // 小尾巴（壳后伸出，随摆动轻扫）
+  g.fillStyle = '#a9cd7e'
   g.beginPath()
-  g.moveTo(70 * u, 120 * u)
-  g.quadraticCurveTo(46 * u, (128 + sway * 5) * u, 70 * u, 136 * u)
+  g.moveTo(58 * u, 118 * u)
+  g.quadraticCurveTo(36 * u, (123 + sway * 5) * u, 27 * u, (128 + sway * 7) * u)
+  g.quadraticCurveTo(36 * u, (133 + sway * 5) * u, 58 * u, 138 * u)
   g.closePath()
   g.fill()
-  // 头
-  ell(g, 198 * u, 128 * u, 27 * u, 21 * u)
-  g.fillStyle = vol(g, 192 * u, 122 * u, 26 * u, '#c2e2a0', '#96c472', '#638e48')
-  g.fill()
-  g.strokeStyle = 'rgba(60,100,40,0.5)'
+  g.strokeStyle = OUT
   g.lineWidth = 2.5 * u
   g.stroke()
-  reye(g, 206 * u, 117 * u, 6.5 * u)
-  reye(g, 206 * u, 139 * u, 6.5 * u)
-  g.strokeStyle = 'rgba(60,100,40,0.55)'
-  g.lineWidth = 2.5 * u
-  g.beginPath(); g.arc(212 * u, 128 * u, 5 * u, -0.5, 0.5); g.stroke()
-  // 壳：奶油缘 + 主壳
-  g.beginPath(); g.arc(128 * u, 128 * u, 66 * u, 0, Math.PI * 2)
-  g.fillStyle = vol(g, 118 * u, 118 * u, 70 * u, '#f0e8c8', '#ddd0a4', '#b0a276')
-  g.fill()
-  g.strokeStyle = 'rgba(90,80,50,0.5)'
-  g.lineWidth = 3 * u
-  g.stroke()
-  // 缘板刻痕
-  g.strokeStyle = 'rgba(120,105,65,0.4)'
-  g.lineWidth = 2 * u
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2
-    g.beginPath()
-    g.moveTo(128 * u + Math.cos(a) * 56 * u, 128 * u + Math.sin(a) * 56 * u)
-    g.lineTo(128 * u + Math.cos(a) * 65 * u, 128 * u + Math.sin(a) * 65 * u)
-    g.stroke()
-  }
-  g.beginPath(); g.arc(128 * u, 128 * u, 54 * u, 0, Math.PI * 2)
-  g.fillStyle = vol(g, 116 * u, 114 * u, 58 * u, '#a4d078', '#6ea84c', '#3f7030')
-  g.fill()
-  g.strokeStyle = 'rgba(50,85,35,0.6)'
-  g.lineWidth = 2.5 * u
-  g.stroke()
-  // 盾板纹（中六角+辐条）+ 每块高光
-  g.strokeStyle = 'rgba(38,66,26,0.55)'
-  g.lineWidth = 3 * u
-  g.beginPath()
-  for (let i = 0; i <= 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.26
-    const px = 128 * u + Math.cos(a) * 24 * u
-    const py = 128 * u + Math.sin(a) * 24 * u
-    i === 0 ? g.moveTo(px, py) : g.lineTo(px, py)
-  }
-  g.stroke()
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.26
-    g.beginPath()
-    g.moveTo(128 * u + Math.cos(a) * 24 * u, 128 * u + Math.sin(a) * 24 * u)
-    g.lineTo(128 * u + Math.cos(a) * 51 * u, 128 * u + Math.sin(a) * 51 * u)
-    g.stroke()
-    // 高光点
-    const ha = a + Math.PI / 6
-    g.fillStyle = 'rgba(220,245,190,0.35)'
-    ell(g, 128 * u + Math.cos(ha) * 38 * u - 3 * u, 128 * u + Math.sin(ha) * 38 * u - 3 * u, 7 * u, 4 * u, ha)
+  // 四片圆润小鳍（前大后小、微微外摆，基部藏进裙边）
+  const flip = (bx, by, ang, len, wid) => {
+    g.save()
+    g.translate(bx * u, by * u)
+    g.rotate(ang)
+    ell(g, len * 0.55 * u, 0, len * 0.62 * u, wid * u)
+    g.fillStyle = vol(g, len * 0.4 * u, -wid * 0.4 * u, len * 0.72 * u, '#d9edb2', '#a9cd7e', '#6d9a4a')
     g.fill()
+    g.strokeStyle = OUT
+    g.lineWidth = 2.6 * u
+    g.stroke()
+    // 鳍面高光
+    g.fillStyle = 'rgba(238,250,214,0.5)'
+    ell(g, len * 0.52 * u, -wid * 0.34 * u, len * 0.36 * u, wid * 0.26 * u)
+    g.fill()
+    g.restore()
   }
-  glint(g, 108 * u, 102 * u, 22 * u, 9 * u, -0.35, 0.4)
+  flip(152, 83, -0.55 - paddle, 46, 15)
+  flip(152, 173, 0.55 + paddle, 46, 15)
+  flip(78, 95, -2.6 + paddle * 0.8, 34, 12)
+  flip(78, 161, 2.6 - paddle * 0.8, 34, 12)
+  // 裙边环（浅黄绿，12 片波浪缘板）
+  const N = 12
+  g.beginPath()
+  for (let i = 0; i < N; i++) {
+    const a0 = (i / N) * Math.PI * 2 + 0.13
+    const a1 = ((i + 1) / N) * Math.PI * 2 + 0.13
+    const am = (a0 + a1) / 2
+    if (i === 0) g.moveTo((cx + Math.cos(a0) * 68) * u, (cy + Math.sin(a0) * 68) * u)
+    g.quadraticCurveTo(
+      (cx + Math.cos(am) * 77) * u, (cy + Math.sin(am) * 77) * u,
+      (cx + Math.cos(a1) * 68) * u, (cy + Math.sin(a1) * 68) * u)
+  }
+  g.closePath()
+  g.fillStyle = vol(g, (cx - 12) * u, (cy - 14) * u, 74 * u, '#eef4ae', '#c7dc66', '#96ad38')
+  g.fill()
+  g.strokeStyle = 'rgba(100,125,35,0.5)'
+  g.lineWidth = 3 * u
+  g.stroke()
+  // 缘板间小刻痕
+  g.strokeStyle = 'rgba(110,135,45,0.35)'
+  g.lineWidth = 2 * u
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2 + 0.13
+    g.beginPath()
+    g.moveTo((cx + Math.cos(a) * 58) * u, (cy + Math.sin(a) * 58) * u)
+    g.lineTo((cx + Math.cos(a) * 66) * u, (cy + Math.sin(a) * 66) * u)
+    g.stroke()
+  }
+  // 主壳（饱和草绿大圆）
+  g.beginPath(); g.arc(cx * u, cy * u, 54 * u, 0, Math.PI * 2)
+  g.fillStyle = vol(g, (cx - 10) * u, (cy - 12) * u, 58 * u, '#93d160', '#55a634', '#2c6b20')
+  g.fill()
+  g.strokeStyle = 'rgba(30,75,22,0.55)'
+  g.lineWidth = 3 * u
+  g.stroke()
+  // 外圈 6 块梯形盾板（粗缝分隔 + 板内高光小弧，鼓包立体感）
+  const step = Math.PI / 3
+  for (let i = 0; i < 6; i++) {
+    const p0 = i * step - Math.PI / 6 + 0.08
+    const p1 = p0 + step - 0.16
+    const am = (p0 + p1) / 2
+    g.beginPath()
+    g.arc(cx * u, cy * u, 49 * u, p0, p1)
+    g.arc(cx * u, cy * u, 26 * u, p1, p0, true)
+    g.closePath()
+    g.fillStyle = 'rgba(190,235,130,0.22)'
+    g.fill()
+    g.strokeStyle = 'rgba(25,60,18,0.5)'
+    g.lineWidth = 3 * u
+    g.stroke()
+    g.strokeStyle = 'rgba(230,248,190,0.45)'
+    g.lineWidth = 3 * u
+    g.lineCap = 'round'
+    g.beginPath()
+    g.arc(cx * u, cy * u, 42 * u, am - 0.24, am + 0.1)
+    g.stroke()
+  }
+  // 中央大板块（微凸 + 高光弧）
+  g.beginPath(); g.arc(cx * u, cy * u, 22 * u, 0, Math.PI * 2)
+  g.fillStyle = vol(g, (cx - 5) * u, (cy - 6) * u, 24 * u, '#aade78', '#6cb843', '#3a7d27')
+  g.fill()
+  g.strokeStyle = 'rgba(25,60,18,0.5)'
+  g.lineWidth = 3 * u
+  g.stroke()
+  g.strokeStyle = 'rgba(238,252,205,0.55)'
+  g.lineWidth = 3 * u
+  g.beginPath(); g.arc(cx * u, cy * u, 14 * u, -2.7, -1.25); g.stroke()
+  // 壳面光斑（左上受光 + 壳心亮点）
+  glint(g, (cx - 20) * u, (cy - 26) * u, 30 * u, 15 * u, -0.55, 0.4)
+  glint(g, (cx - 4) * u, (cy - 6) * u, 9 * u, 7 * u, -0.4, 0.5)
+  // 圆头从壳前伸出（随摆动轻点头）
+  const hy = 128 + sway * 3
+  g.beginPath(); g.arc(204 * u, hy * u, 25 * u, 0, Math.PI * 2)
+  g.fillStyle = vol(g, 197 * u, (hy - 8) * u, 27 * u, '#dbeeb4', '#abd07c', '#6f9c4c')
+  g.fill()
+  g.strokeStyle = OUT
+  g.lineWidth = 3 * u
+  g.stroke()
+  reye(g, 209 * u, (hy - 10) * u, 7.5 * u)
+  reye(g, 209 * u, (hy + 10) * u, 7.5 * u)
+  // 微笑 + 小鼻孔
+  g.strokeStyle = 'rgba(60,100,40,0.6)'
+  g.lineWidth = 2.5 * u
+  g.lineCap = 'round'
+  g.beginPath(); g.arc(216 * u, hy * u, 5.5 * u, -0.75, 0.75); g.stroke()
+  g.fillStyle = 'rgba(55,95,35,0.55)'
+  g.beginPath(); g.arc(225 * u, (hy - 4) * u, 1.7 * u, 0, Math.PI * 2); g.fill()
+  g.beginPath(); g.arc(225 * u, (hy + 4) * u, 1.7 * u, 0, Math.PI * 2); g.fill()
+  cheek(g, 202 * u, (hy - 19) * u, 7 * u)
+  cheek(g, 202 * u, (hy + 19) * u, 7 * u)
+  glint(g, 196 * u, (hy - 11) * u, 13 * u, 8 * u, -0.4, 0.5)
 }
 
 // ---------- 🐸 小青蛙 ----------
+// ---------- 🐸 小青蛙（俯视蹲姿：鼓眼 + Z 形蛙腿） ----------
 export function drawFrog (g, S, sway) {
   const u = S / 256
-  const kick = sway * 0.25
+  const puff = 1 + sway * 0.035          // 呼吸：身体轻微鼓起
+  const OUT = 'rgba(52,98,34,0.55)'
+  // ---- 后腿（两侧 Z 形蹲姿：脚蹼→小腿→大腿，层层叠出折痕） ----
   ;[-1, 1].forEach(d => {
-    g.save()
-    g.translate(86 * u, (128 + d * 34) * u)
-    g.rotate(d * (2.4 + kick))
-    ell(g, 0, 0, 26 * u, 11 * u)
-    g.fillStyle = vol(g, -5 * u, -4 * u, 24 * u, '#b0e088', '#7fc058', '#4f8c34')
+    const ax = 112 * u; const ay = (128 + d * 78) * u   // 踝
+    const tips = [[148, 64], [154, 79], [146, 94]].map(([x, dy]) => [x * u, (128 + d * dy) * u])
+    // 脚蹼（三趾间蹼膜）
+    g.beginPath()
+    g.moveTo(ax, ay)
+    g.lineTo(tips[0][0], tips[0][1])
+    g.quadraticCurveTo(146 * u, (128 + d * 71) * u, tips[1][0], tips[1][1])
+    g.quadraticCurveTo(144 * u, (128 + d * 86) * u, tips[2][0], tips[2][1])
+    g.closePath()
+    g.fillStyle = '#96cf68'
     g.fill()
-    g.strokeStyle = 'rgba(60,110,40,0.5)'
+    g.strokeStyle = OUT
     g.lineWidth = 2.5 * u
     g.stroke()
-    g.fillStyle = 'rgba(160,220,120,0.9)'
-    g.beginPath()
-    g.moveTo(22 * u, 0)
-    g.lineTo(42 * u, -9 * u)
-    g.lineTo(42 * u, 9 * u)
-    g.closePath()
+    // 三趾 + 圆趾垫
+    g.lineCap = 'round'
+    tips.forEach(t => {
+      g.strokeStyle = '#7cbe4e'
+      g.lineWidth = 6 * u
+      g.beginPath(); g.moveTo(ax, ay); g.lineTo(t[0], t[1]); g.stroke()
+      g.fillStyle = '#b4e08a'
+      g.beginPath(); g.arc(t[0], t[1], 4 * u, 0, Math.PI * 2); g.fill()
+    })
+    // 小腿（从膝盖折回向前）
+    ell(g, 88 * u, (128 + d * 72) * u, 27 * u, 11 * u, d * 0.27)
+    g.fillStyle = '#69ac44'
     g.fill()
-    g.strokeStyle = 'rgba(60,110,40,0.45)'
+    g.strokeStyle = OUT
+    g.lineWidth = 2.5 * u
     g.stroke()
-    g.restore()
+    // 大腿（粗壮，压在小腿上形成折叠）
+    ell(g, 90 * u, (128 + d * 54) * u, 31 * u, 17 * u, -d * 0.45)
+    g.fillStyle = vol(g, 84 * u, (128 + d * 48) * u, 30 * u, '#aede82', '#78ba50', '#4b8a30')
+    g.fill()
+    g.strokeStyle = OUT
+    g.lineWidth = 3 * u
+    g.stroke()
   })
+  // ---- 前爪：头前侧两只小手（掌根压在身体下） ----
   ;[-1, 1].forEach(d => {
-    g.save()
-    g.translate(168 * u, (128 + d * 40) * u)
-    g.rotate(d * 0.8)
-    ell(g, 0, 0, 14 * u, 8 * u)
-    g.fillStyle = '#8cc862'
+    const py = (128 + d * 38) * u
+    g.lineCap = 'round'
+    ;[[224, 26], [228, 38], [222, 50]].forEach(([x, dy]) => {
+      const tx = x * u; const ty = (128 + d * dy) * u
+      g.strokeStyle = '#8cc65e'
+      g.lineWidth = 7 * u
+      g.beginPath(); g.moveTo(202 * u, py); g.lineTo(tx, ty); g.stroke()
+      g.fillStyle = '#b4e08a'
+      g.beginPath(); g.arc(tx, ty, 3.5 * u, 0, Math.PI * 2); g.fill()
+    })
+    ell(g, 200 * u, py, 13 * u, 9 * u, d * 0.5)
+    g.fillStyle = '#9ed46e'
     g.fill()
-    g.strokeStyle = 'rgba(60,110,40,0.45)'
-    g.lineWidth = 2.2 * u
+    g.strokeStyle = OUT
+    g.lineWidth = 2.5 * u
     g.stroke()
-    g.restore()
   })
-  // 身体
-  ell(g, 132 * u, 128 * u, 58 * u, 48 * u)
-  g.fillStyle = vol(g, 120 * u, 116 * u, 62 * u, '#a8dc80', '#74b850', '#457e2c')
+  // ---- 头身一体（宽圆，头端朝右；随 sway 鼓起） ----
+  const body = () => {
+    g.beginPath()
+    g.moveTo(210 * u, 128 * u)
+    g.bezierCurveTo(210 * u, 98 * u, 184 * u, 78 * u, 150 * u, 74 * u)
+    g.bezierCurveTo(102 * u, 69 * u, 48 * u, 94 * u, 48 * u, 128 * u)
+    g.bezierCurveTo(48 * u, 162 * u, 102 * u, 187 * u, 150 * u, 182 * u)
+    g.bezierCurveTo(184 * u, 178 * u, 210 * u, 158 * u, 210 * u, 128 * u)
+    g.closePath()
+  }
+  g.save()
+  g.translate(128 * u, 128 * u)
+  g.scale(puff, puff)
+  g.translate(-128 * u, -128 * u)
+  body()
+  g.fillStyle = vol(g, 112 * u, 110 * u, 88 * u, '#b2e284', '#7cbe50', '#4a8a2e')
   g.fill()
-  g.strokeStyle = 'rgba(55,100,35,0.55)'
+  g.strokeStyle = OUT
   g.lineWidth = 3 * u
   g.stroke()
   g.save()
-  ell(g, 132 * u, 128 * u, 58 * u, 48 * u)
+  body()
   g.clip()
-  g.fillStyle = 'rgba(45,85,28,0.25)'
-  ell(g, 132 * u, 168 * u, 60 * u, 20 * u)
+  // 底部暗面
+  g.fillStyle = 'rgba(40,84,26,0.22)'
+  ell(g, 138 * u, 170 * u, 76 * u, 26 * u)
   g.fill()
-  g.fillStyle = 'rgba(50,95,32,0.45)'
-  ;[[110, 112, 7], [138, 100, 5], [116, 146, 5], [148, 138, 4]].forEach(([x, y, r]) => {
-    ell(g, x * u, y * u, r * 1.3 * u, r * u, 0.4)
+  // 浅黄绿肚边（贴轮廓一圈）
+  body()
+  g.strokeStyle = 'rgba(226,244,164,0.85)'
+  g.lineWidth = 13 * u
+  g.stroke()
+  // 背部深绿斑点
+  g.fillStyle = 'rgba(42,92,26,0.42)'
+  ;[[96, 106, 9], [126, 92, 7], [92, 148, 8], [124, 162, 7], [146, 118, 6], [118, 132, 5]].forEach(([x, y, r]) => {
+    ell(g, x * u, y * u, r * 1.25 * u, r * u, 0.5)
     g.fill()
   })
   g.restore()
-  // 泡泡眼（金瞳横条瞳孔 = 真实蛙眼）
+  g.restore()
+  // ---- 两只大鼓眼（半球凸出头顶两侧 + 大瞳孔高光） ----
   ;[-1, 1].forEach(d => {
-    g.beginPath()
-    g.arc(172 * u, (128 + d * 30) * u, 20 * u, 0, Math.PI * 2)
-    g.fillStyle = vol(g, 168 * u, (124 + d * 30) * u, 22 * u, '#b8e494', '#7fc058', '#4f8c34')
+    const ex = 162 * u; const ey = (128 + d * 47) * u
+    g.beginPath(); g.arc(ex, ey, 24 * u, 0, Math.PI * 2)
+    g.fillStyle = vol(g, ex - 7 * u, ey - 8 * u, 26 * u, '#c6ea98', '#84c258', '#4e8e32')
     g.fill()
-    g.strokeStyle = 'rgba(55,100,35,0.5)'
-    g.lineWidth = 2.5 * u
+    g.strokeStyle = OUT
+    g.lineWidth = 3 * u
     g.stroke()
-    // 金瞳
-    g.fillStyle = '#f0c040'
-    g.beginPath(); g.arc(174 * u, (128 + d * 30) * u, 11 * u, 0, Math.PI * 2); g.fill()
-    g.strokeStyle = 'rgba(120,80,20,0.5)'
-    g.lineWidth = 1.5 * u
-    g.stroke()
-    g.fillStyle = '#1c1208'
-    ell(g, 174 * u, (128 + d * 30) * u, 4 * u, 9 * u, 0)
-    g.fill()
-    g.fillStyle = 'rgba(255,255,255,0.85)'
-    g.beginPath(); g.arc(170 * u, (123 + d * 30) * u, 3 * u, 0, Math.PI * 2); g.fill()
+    reye(g, ex + 3 * u, ey, 13 * u)
+    glint(g, ex - 8 * u, ey - 9 * u, 9 * u, 6 * u, -0.4, 0.55)
   })
-  cheek(g, 190 * u, 112 * u, 6 * u)
-  cheek(g, 190 * u, 144 * u, 6 * u)
+  // ---- 脸：鼻孔 + 宽嘴微笑 + 腮红 ----
+  g.fillStyle = 'rgba(45,90,28,0.6)'
+  g.beginPath(); g.arc(204 * u, 121 * u, 2 * u, 0, Math.PI * 2); g.fill()
+  g.beginPath(); g.arc(204 * u, 135 * u, 2 * u, 0, Math.PI * 2); g.fill()
   g.strokeStyle = 'rgba(50,90,30,0.6)'
   g.lineWidth = 3.5 * u
-  g.beginPath(); g.arc(188 * u, 128 * u, 8 * u, -0.9, 0.9); g.stroke()
-  glint(g, 116 * u, 102 * u, 20 * u, 8 * u, -0.3, 0.4)
+  g.lineCap = 'round'
+  g.beginPath(); g.arc(186 * u, 128 * u, 14 * u, -1.0, 1.0); g.stroke()
+  cheek(g, 192 * u, 107 * u, 7.5 * u)
+  cheek(g, 192 * u, 149 * u, 7.5 * u)
+  // 背部光泽
+  glint(g, 100 * u, 98 * u, 32 * u, 13 * u, -0.35, 0.4)
 }
 
 // ---------- 🦀 小螃蟹 ----------
 export function drawCrab (g, S, sway) {
   const u = S / 256
-  const open = sway * 4 * u
-  // 腿（两节，带关节）
+  const openK = 0.07 + sway * 0.07          // 钳子微开合 0~0.14
+  const kick = sway * 4                      // 腿划水
+  // 三对短粗腿（两段小弧，先画在壳后面）
+  g.lineCap = 'round'
   for (let i = 0; i < 3; i++) {
     ;[-1, 1].forEach(d => {
-      const bx = 112 - i * 20
-      const by = 128 + d * 38
-      const mx = bx - 10
-      const my = by + d * 18
-      const ex = bx - 16 + sway * d * 4
-      const ey = by + d * 34
-      g.strokeStyle = '#c14a1c'
+      const bx = 90 + i * 24
+      const knee = [bx - 6 + kick * d, 128 + d * 64]
+      const tip = [bx - 18 + kick * d * 1.4, 128 + d * 76]
+      // 第一节（粗）
+      g.strokeStyle = '#cf5420'
+      g.lineWidth = 11 * u
+      g.beginPath()
+      g.moveTo(bx * u, (128 + d * 44) * u)
+      g.quadraticCurveTo((bx + 4) * u, (128 + d * 55) * u, knee[0] * u, knee[1] * u)
+      g.stroke()
+      // 第二节（略细，弯向后）
       g.lineWidth = 8 * u
-      g.lineCap = 'round'
-      g.beginPath(); g.moveTo(bx * u, by * u); g.lineTo(mx * u, my * u); g.stroke()
-      g.lineWidth = 6 * u
-      g.beginPath(); g.moveTo(mx * u, my * u); g.lineTo(ex * u, ey * u); g.stroke()
-      g.strokeStyle = 'rgba(255,170,120,0.5)'
-      g.lineWidth = 2.5 * u
-      g.beginPath(); g.moveTo(bx * u, by * u); g.lineTo(mx * u, my * u); g.stroke()
+      g.beginPath()
+      g.moveTo(knee[0] * u, knee[1] * u)
+      g.quadraticCurveTo((bx - 14 + kick * d) * u, (128 + d * 72) * u, tip[0] * u, tip[1] * u)
+      g.stroke()
+      // 腿高光
+      g.strokeStyle = 'rgba(255,180,135,0.45)'
+      g.lineWidth = 3.5 * u
+      g.beginPath()
+      g.moveTo(bx * u, (128 + d * 46) * u)
+      g.quadraticCurveTo((bx + 3) * u, (128 + d * 55) * u, (knee[0] + 1) * u, (knee[1] - d * 2) * u)
+      g.stroke()
     })
   }
-  // 钳
+  // 短粗钳臂（根部藏进壳里）
   ;[-1, 1].forEach(d => {
-    const ax = 180
-    const ay = 128 + d * 44
-    g.strokeStyle = '#c14a1c'
-    g.lineWidth = 12 * u
+    g.strokeStyle = '#d4571f'
+    g.lineWidth = 16 * u
     g.beginPath()
-    g.moveTo(150 * u, (128 + d * 28) * u)
-    g.quadraticCurveTo(166 * u, (128 + d * 42) * u, ax * u, ay * u)
+    g.moveTo(148 * u, (128 + d * 24) * u)
+    g.quadraticCurveTo(170 * u, (128 + d * 34) * u, 188 * u, (128 + d * 46) * u)
     g.stroke()
-    // 大螯（两瓣）
-    ell(g, (ax + 10) * u, ay * u - d * 6 * u - open * d, 16 * u, 12 * u, d * 0.3)
-    g.fillStyle = vol(g, (ax + 6) * u, (ay - 8) * u, 18 * u, '#ff9d68', '#ee6b35', '#b8431a')
-    g.fill()
-    g.strokeStyle = 'rgba(140,50,15,0.55)'
-    g.lineWidth = 2.5 * u
+    g.strokeStyle = 'rgba(255,185,145,0.5)'
+    g.lineWidth = 5 * u
+    g.beginPath()
+    g.moveTo(154 * u, (128 + d * 22) * u)
+    g.quadraticCurveTo(172 * u, (128 + d * 30) * u, 186 * u, (128 + d * 41) * u)
     g.stroke()
-    ell(g, (ax + 13) * u, ay * u + d * 8 * u + open * d, 12 * u, 8 * u, d * 0.5)
-    g.fillStyle = '#ee6b35'
-    g.fill()
-    g.stroke()
-    // 螯上锯齿点
-    g.fillStyle = 'rgba(140,50,15,0.4)'
-    ;[0, 1, 2].forEach(i => {
-      g.beginPath(); g.arc((ax + 4 + i * 8) * u, (ay - d * 12) * u - open * d, 1.8 * u, 0, Math.PI * 2); g.fill()
-    })
   })
-  // 壳身
-  ell(g, 126 * u, 128 * u, 56 * u, 44 * u)
-  g.fillStyle = vol(g, 114 * u, 116 * u, 58 * u, '#ff9963', '#ee6b35', '#b8431a')
+  // 宽扁圆壳
+  ell(g, 114 * u, 128 * u, 66 * u, 52 * u)
+  g.fillStyle = vol(g, 100 * u, 112 * u, 68 * u, '#ffa06a', '#f06430', '#b53d12')
   g.fill()
-  g.strokeStyle = 'rgba(140,50,15,0.55)'
+  g.strokeStyle = 'rgba(150,50,15,0.5)'
   g.lineWidth = 3 * u
   g.stroke()
   g.save()
-  ell(g, 126 * u, 128 * u, 56 * u, 44 * u)
+  ell(g, 114 * u, 128 * u, 66 * u, 52 * u)
   g.clip()
-  g.fillStyle = 'rgba(150,55,18,0.28)'
-  ell(g, 126 * u, 162 * u, 58 * u, 20 * u)
+  // 壳底暗面
+  g.fillStyle = 'rgba(140,45,12,0.3)'
+  ell(g, 114 * u, 164 * u, 64 * u, 22 * u)
   g.fill()
-  // 壳面颗粒
-  g.fillStyle = 'rgba(255,190,150,0.35)'
-  ;[[104, 112, 3], [128, 104, 2.5], [148, 116, 3], [114, 134, 2.5], [140, 138, 3]].forEach(([x, y, r]) => {
+  // 壳面浅色斑点
+  g.fillStyle = 'rgba(255,220,180,0.55)'
+  ;[[90, 104, 5], [116, 96, 4], [140, 110, 4.5], [102, 128, 3.5], [130, 132, 3]].forEach(([x, y, r]) => {
     g.beginPath(); g.arc(x * u, y * u, r * u, 0, Math.PI * 2); g.fill()
   })
   g.restore()
-  // 眼柄 + 眼
+  // 两只夸张大钳（腕节 + 大瓣/小瓣，sway 微开合）
   ;[-1, 1].forEach(d => {
-    g.strokeStyle = '#c14a1c'
-    g.lineWidth = 4.5 * u
-    g.beginPath()
-    g.moveTo(168 * u, (128 + d * 14) * u)
-    g.lineTo(182 * u, (128 + d * 20) * u)
+    g.save()
+    g.translate(192 * u, (128 + d * 47) * u)
+    g.rotate(d * 0.42)
+    // 腕节圆
+    g.beginPath(); g.arc(0, 0, 11 * u, 0, Math.PI * 2)
+    g.fillStyle = vol(g, -3 * u, -4 * u, 12 * u, '#ff9a64', '#e85c28', '#a83a10')
+    g.fill()
+    g.strokeStyle = 'rgba(150,50,15,0.5)'
+    g.lineWidth = 3 * u
     g.stroke()
-    reye(g, 186 * u, (128 + d * 22) * u, 7.5 * u)
+    // 大瓣（外侧）
+    g.save()
+    g.rotate(-d * openK)
+    ell(g, 18 * u, -d * 7 * u, 26 * u, 17 * u, -d * 0.1)
+    g.fillStyle = vol(g, 18 * u, -d * 7 * u, 28 * u, '#ffa675', '#f2652e', '#b23f12')
+    g.fill()
+    g.strokeStyle = 'rgba(150,50,15,0.5)'
+    g.lineWidth = 3 * u
+    g.stroke()
+    glint(g, 10 * u, -d * 11 * u, 12 * u, 6 * u, -0.2, 0.45)
+    g.restore()
+    // 小瓣（内侧拇指）
+    g.save()
+    g.rotate(d * (openK + 0.16))
+    ell(g, 16 * u, d * 8 * u, 17 * u, 10.5 * u, d * 0.18)
+    g.fillStyle = vol(g, 16 * u, d * 8 * u, 18 * u, '#ff9a64', '#e85c28', '#a83a10')
+    g.fill()
+    g.strokeStyle = 'rgba(150,50,15,0.5)'
+    g.lineWidth = 3 * u
+    g.stroke()
+    g.restore()
+    g.restore()
   })
-  cheek(g, 166 * u, 112 * u, 5 * u)
-  cheek(g, 166 * u, 144 * u, 5 * u)
-  glint(g, 108 * u, 106 * u, 22 * u, 9 * u, -0.3, 0.4)
+  // 短眼柄 + 大眼（壳前上方突出）
+  ;[-1, 1].forEach(d => {
+    g.strokeStyle = '#d4571f'
+    g.lineWidth = 7 * u
+    g.beginPath()
+    g.moveTo(164 * u, (128 + d * 13) * u)
+    g.lineTo(181 * u, (128 + d * 19) * u)
+    g.stroke()
+    // 眼白底 + 写实大眼
+    g.beginPath(); g.arc(186 * u, (128 + d * 22) * u, 11.5 * u, 0, Math.PI * 2)
+    g.fillStyle = '#fff2e2'
+    g.fill()
+    g.strokeStyle = 'rgba(150,50,15,0.4)'
+    g.lineWidth = 2.5 * u
+    g.stroke()
+    reye(g, 187.5 * u, (128 + d * 22) * u, 8.5 * u)
+  })
+  // 微笑 + 腮红
+  g.strokeStyle = 'rgba(150,50,15,0.6)'
+  g.lineWidth = 3 * u
+  g.beginPath(); g.arc(181 * u, 128 * u, 5.5 * u, -0.7, 0.7); g.stroke()
+  cheek(g, 168 * u, 116 * u, 7 * u)
+  cheek(g, 168 * u, 140 * u, 7 * u)
+  // 嘴边两颗小泡泡
+  ;[[198, 116, 3.8], [207, 106, 2.4]].forEach(([x, y, r]) => {
+    g.fillStyle = 'rgba(230,246,255,0.75)'
+    g.beginPath(); g.arc(x * u, y * u, r * u, 0, Math.PI * 2); g.fill()
+    g.strokeStyle = 'rgba(180,220,245,0.8)'
+    g.lineWidth = 1.5 * u
+    g.stroke()
+    g.fillStyle = 'rgba(255,255,255,0.9)'
+    g.beginPath(); g.arc((x - r * 0.3) * u, (y - r * 0.35) * u, r * 0.3 * u, 0, Math.PI * 2); g.fill()
+  })
+  // 壳顶光泽
+  glint(g, 96 * u, 100 * u, 30 * u, 13 * u, -0.3, 0.45)
 }
 
 // ---------- 🐙 小章鱼 ----------
+// ---------- 🐙 小章鱼（俯视：横椭圆大脑袋 + 八条四周卷曲触手） ----------
 export function drawOctopus (g, S, sway) {
   const u = S / 256
-  // 八条触手（波浪摆动 + 吸盘点）
+  const cx = 128 * u
+  const cy = 118 * u
+  // 八条触手：向四周伸展，末端向内卷成小圈（卷向交错），画在脑袋下层
   for (let i = 0; i < 8; i++) {
-    const spread = (i - 3.5) / 3.5           // -1..1
-    const baseA = Math.PI * 0.5 + spread * 1.15  // 朝下扇形（画布下方=身后）
-    const bx = 128 * u + Math.cos(baseA + Math.PI) * -20 * u
-    const wob = sway * 10 * u * (i % 2 === 0 ? 1 : -1)
-    const x0 = 128 * u + spread * 34 * u
-    const y0 = 150 * u
-    const x1 = x0 + spread * 30 * u + wob * 0.4
-    const y1 = 195 * u
-    const x2 = x0 + spread * 48 * u + wob
-    const y2 = 226 * u
-    g.strokeStyle = '#b06090'
-    g.lineWidth = 13 * u
-    g.lineCap = 'round'
-    g.beginPath()
-    g.moveTo(x0, y0)
-    g.quadraticCurveTo(x1, y1, x2, y2)
-    g.stroke()
-    g.strokeStyle = 'rgba(230,160,205,0.75)'
-    g.lineWidth = 6 * u
-    g.beginPath()
-    g.moveTo(x0, y0 + 4 * u)
-    g.quadraticCurveTo(x1, y1, x2, y2)
-    g.stroke()
-    // 吸盘
-    g.fillStyle = 'rgba(255,225,245,0.8)'
-    ;[0.45, 0.7, 0.92].forEach(t => {
-      const px = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * x1 + t * t * x2
-      const py = (1 - t) * (1 - t) * (y0 + 4 * u) + 2 * (1 - t) * t * y1 + t * t * y2
-      g.beginPath(); g.arc(px, py, (3.4 - t * 1.6) * u, 0, Math.PI * 2); g.fill()
+    const a = ((i + 0.5) / 8) * Math.PI * 2   // 均匀分布，避开正右方的脸
+    const curl = i % 2 === 0 ? 1 : -1          // 卷曲方向交错
+    const N = 22
+    let px = cx + Math.cos(a) * 46 * u
+    let py = cy + Math.sin(a) * 38 * u
+    let h = a
+    const pts = [[px, py, 8.8 * u]]
+    for (let k = 1; k <= N; k++) {
+      const t = k / N
+      // 前段近直微弯，后段加速转向成卷；sway 摆动尖端并让卷圈松紧呼吸
+      h += curl * (0.008 + 0.13 * t * t) + sway * curl * 0.05 * t
+      px += Math.cos(h) * (5.0 - 1.9 * t) * u
+      py += Math.sin(h) * (5.0 - 1.9 * t) * u
+      pts.push([px, py, (8.8 - 5.6 * t) * u])
+    }
+    // 基部深 → 尖端亮 的饱和粉紫
+    const gr = g.createLinearGradient(pts[0][0], pts[0][1], px, py)
+    gr.addColorStop(0, '#b4649a')
+    gr.addColorStop(0.5, '#cf82b4')
+    gr.addColorStop(1, '#eda0cf')
+    // 圆链三层：暗托边 → 主体 → 左上受光棱
+    g.fillStyle = '#8f4d76'
+    pts.forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r + 2.4 * u, 0, Math.PI * 2); g.fill() })
+    g.fillStyle = gr
+    pts.forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill() })
+    g.fillStyle = '#f0bcdd'
+    pts.forEach(([x, y, r]) => {
+      if (r > 3.6 * u) { g.beginPath(); g.arc(x - r * 0.28, y - r * 0.34, r * 0.5, 0, Math.PI * 2); g.fill() }
+    })
+    // 吸盘小圆点 ×3
+    g.fillStyle = 'rgba(255,228,246,0.9)'
+    ;[8, 13, 18].forEach(k => {
+      const [x, y, r] = pts[k]
+      g.beginPath(); g.arc(x, y, r * 0.42 + 0.6 * u, 0, Math.PI * 2); g.fill()
     })
   }
-  // 圆脑袋
-  ell(g, 128 * u, 108 * u, 56 * u, 52 * u)
-  g.fillStyle = vol(g, 114 * u, 94 * u, 62 * u, '#f0b8dc', '#cf82b4', '#96517e')
+  // 圆润大脑袋（横椭圆）
+  ell(g, cx, cy, 63 * u, 50 * u)
+  g.fillStyle = vol(g, 114 * u, 102 * u, 66 * u, '#f6c2e3', '#d488bb', '#9d5583')
   g.fill()
-  g.strokeStyle = 'rgba(120,60,100,0.5)'
+  g.strokeStyle = 'rgba(135,65,110,0.5)'
   g.lineWidth = 3 * u
   g.stroke()
   g.save()
-  ell(g, 128 * u, 108 * u, 56 * u, 52 * u)
+  ell(g, cx, cy, 63 * u, 50 * u)
   g.clip()
-  g.fillStyle = 'rgba(120,55,95,0.25)'
-  ell(g, 128 * u, 148 * u, 58 * u, 20 * u)
+  // 底部暗面
+  g.fillStyle = 'rgba(125,55,100,0.26)'
+  ell(g, cx, 152 * u, 62 * u, 20 * u)
   g.fill()
-  // 头顶斑点
-  g.fillStyle = 'rgba(150,80,125,0.4)'
-  ;[[100, 84, 4], [128, 72, 5], [154, 86, 4], [112, 104, 3]].forEach(([x, y, r]) => {
+  // 背部（左后方）斑点
+  g.fillStyle = 'rgba(165,90,135,0.45)'
+  ;[[92, 92, 5], [112, 78, 5.5], [136, 84, 4.5], [100, 110, 3.5]].forEach(([x, y, r]) => {
     g.beginPath(); g.arc(x * u, y * u, r * u, 0, Math.PI * 2); g.fill()
   })
   g.restore()
-  // 大圆眼（章鱼眼横瞳）
-  ;[-1, 1].forEach(d => {
-    g.beginPath()
-    g.arc((128 + d * 26) * u, 122 * u, 13 * u, 0, Math.PI * 2)
-    g.fillStyle = '#fdf2f8'
-    g.fill()
-    g.strokeStyle = 'rgba(120,60,100,0.45)'
-    g.lineWidth = 2 * u
-    g.stroke()
-    g.fillStyle = '#2a1420'
-    ell(g, (128 + d * 26) * u, 122 * u, 8 * u, 5.5 * u)
-    g.fill()
-    g.fillStyle = '#ffffff'
-    g.beginPath(); g.arc((124 + d * 26) * u, 118 * u, 2.6 * u, 0, Math.PI * 2); g.fill()
-  })
-  cheek(g, 96 * u, 132 * u, 7 * u)
-  cheek(g, 160 * u, 132 * u, 7 * u)
-  g.strokeStyle = 'rgba(120,60,100,0.55)'
-  g.lineWidth = 3 * u
-  g.beginPath(); g.arc(128 * u, 138 * u, 6 * u, 0.2, Math.PI - 0.2); g.stroke()
-  glint(g, 106 * u, 84 * u, 22 * u, 10 * u, -0.35, 0.5)
+  // 大眼 + 腮红 + 微笑（脸朝右，在头前部）
+  reye(g, 163 * u, 97 * u, 12 * u)
+  reye(g, 163 * u, 139 * u, 12 * u)
+  cheek(g, 179 * u, 105 * u, 8 * u)
+  cheek(g, 179 * u, 131 * u, 8 * u)
+  g.strokeStyle = 'rgba(135,65,110,0.6)'
+  g.lineWidth = 3.2 * u
+  g.beginPath(); g.arc(181 * u, 118 * u, 6.5 * u, -0.7, 0.7); g.stroke()
+  glint(g, 102 * u, 88 * u, 30 * u, 13 * u, -0.3, 0.5)
 }
 
 // ---------- 🐡 小河豚（sway=1 之外另有充气帧，见注册表） ----------
@@ -1170,90 +1354,105 @@ export function drawBluefish (g, S, sway) {
 }
 
 // ---------- 🦐 小粉虾 ----------
+// ---------- 🦐 小粉虾（Q 版：粗短微拱背 + 4 壳节 + 扇尾 + 卷须） ----------
 export function drawShrimp (g, S, sway) {
   const u = S / 256
-  g.save()
-  g.translate(128 * u, 122 * u)
-  const R = 54 * u
-  const a0 = -0.72 * Math.PI
-  const a1 = 0.42 * Math.PI
-  const hx = Math.cos(a0) * R
-  const hy = Math.sin(a0) * R
-  // 长触须
-  g.strokeStyle = 'rgba(200,90,60,0.5)'
-  g.lineWidth = 2.5 * u
-  ;[-1, 1].forEach((d, i) => {
-    g.beginPath()
-    g.moveTo(hx, hy - 6 * u)
-    g.quadraticCurveTo(hx - 34 * u, hy - (28 + i * 10) * u + sway * 8 * u, hx - (58 + i * 10) * u, hy - (8 + d * 16) * u + sway * 10 * u)
-    g.stroke()
-  })
-  // 身体弧带（外深内浅 = 体积）
+  const sw = sway * 8 * u
+  const OUT = 'rgba(190,60,30,0.5)'
   g.lineCap = 'round'
-  ;[['rgba(220,100,70,0.95)', 46], ['#ff9d80', 36], ['rgba(255,200,180,0.9)', 18]].forEach(([c, w]) => {
-    g.strokeStyle = c
-    g.lineWidth = w * u
+  // 两根长须（从头前向前伸、尾端卷曲，随 sway 飘）
+  g.strokeStyle = 'rgba(226,104,72,0.8)'
+  g.lineWidth = 3.5 * u
+  ;[-1, 1].forEach(d => {
+    const y0 = (124 + d * 10) * u
     g.beginPath()
-    g.arc(0, 0, R, a0, a1)
+    g.moveTo(196 * u, y0)
+    g.quadraticCurveTo(230 * u, y0 + d * 24 * u + sw, 243 * u, y0 + d * 6 * u + sw * 1.3)
+    g.quadraticCurveTo(249 * u, y0 - d * 8 * u + sw * 1.5, 240 * u, y0 - d * 11 * u + sw * 1.6)
     g.stroke()
   })
-  // 节间线（略弯，更真实）
-  g.strokeStyle = 'rgba(190,75,45,0.55)'
-  g.lineWidth = 2.6 * u
-  for (let i = 1; i <= 5; i++) {
-    const a = a0 + (a1 - a0) * (i / 6)
+  // 扇形尾扇 ×5 片（先两侧后中间，叠出一把扇子）
+  const fanA = Math.PI - 0.26 + sway * 0.12
+  ;[0, 4, 1, 3, 2].forEach(i => {
+    const a = fanA + (i - 2) * 0.3
+    const L = [29, 34, 38, 34, 29][i]
     g.save()
-    g.translate(Math.cos(a) * R, Math.sin(a) * R)
+    g.translate(58 * u, 141 * u)
     g.rotate(a)
+    const gr = g.createLinearGradient(0, 0, L * u, 0)
+    gr.addColorStop(0, '#f26a40')
+    gr.addColorStop(1, '#ffc2aa')
+    g.fillStyle = gr
     g.beginPath()
-    g.arc(0, -26 * u, 30 * u, 0.9, Math.PI - 0.9)
-    g.stroke()
-    g.restore()
-  }
-  // 游泳足（细密）
-  g.strokeStyle = 'rgba(255,160,130,0.75)'
-  g.lineWidth = 2.2 * u
-  for (let i = 0; i < 6; i++) {
-    const a = a0 + (a1 - a0) * (0.24 + i * 0.12)
-    const px = Math.cos(a) * (R + 16 * u)
-    const py = Math.sin(a) * (R + 16 * u)
-    g.beginPath()
-    g.moveTo(px, py)
-    g.quadraticCurveTo(px + 3 * u, py + 8 * u, px + 5 * u, py + 13 * u + sway * 2.5 * u)
-    g.stroke()
-  }
-  // 尾扇（层叠）
-  const ta = a1 + 0.16
-  g.save()
-  g.translate(Math.cos(ta) * R, Math.sin(ta) * R)
-  g.rotate(ta + Math.PI / 2)
-  ;[[0, 1], [-0.45, 0.85], [0.45, 0.85]].forEach(([off, sc]) => {
-    g.fillStyle = 'rgba(255,150,120,0.85)'
-    g.save()
-    g.rotate(off)
-    g.scale(sc, sc)
-    g.beginPath()
-    g.moveTo(0, -2 * u)
-    g.quadraticCurveTo(14 * u, 12 * u, 10 * u, 32 * u + sway * 3 * u)
-    g.quadraticCurveTo(0, 26 * u, -10 * u, 32 * u + sway * 3 * u)
-    g.quadraticCurveTo(-14 * u, 12 * u, 0, -2 * u)
+    g.moveTo(2 * u, 0)
+    g.quadraticCurveTo(L * 0.5 * u, -7.5 * u, L * u, -3.5 * u)
+    g.quadraticCurveTo((L + 5) * u, 0, L * u, 3.5 * u)
+    g.quadraticCurveTo(L * 0.5 * u, 7.5 * u, 2 * u, 0)
     g.closePath()
     g.fill()
-    g.strokeStyle = 'rgba(200,85,55,0.4)'
-    g.lineWidth = 1.8 * u
+    g.strokeStyle = 'rgba(190,60,30,0.4)'
+    g.lineWidth = 2 * u
     g.stroke()
     g.restore()
   })
-  g.restore()
-  // 头部
-  glint(g, hx - 4 * u, hy - 10 * u, 13 * u, 7 * u, -0.4, 0.45)
-  g.fillStyle = '#1c0f0a'
-  g.beginPath(); g.arc(hx - 9 * u, hy - 13 * u, 4.5 * u, 0, Math.PI * 2); g.fill()
-  g.beginPath(); g.arc(hx + 11 * u, hy - 15 * u, 4.5 * u, 0, Math.PI * 2); g.fill()
-  g.fillStyle = 'rgba(255,255,255,0.8)'
-  g.beginPath(); g.arc(hx - 10.5 * u, hy - 14.5 * u, 1.6 * u, 0, Math.PI * 2); g.fill()
-  g.beginPath(); g.arc(hx + 9.5 * u, hy - 16.5 * u, 1.6 * u, 0, Math.PI * 2); g.fill()
-  g.restore()
+  // 小短腿 ×3 对（腹下两侧探出一点点）
+  ;[['rgba(190,60,30,0.45)', 8], ['#ffa07c', 5]].forEach(([col, w]) => {
+    g.strokeStyle = col
+    g.lineWidth = w * u
+    ;[[122, 127, 23, 41], [101, 130, 19, 37], [84, 134, 15, 33]].forEach(([lx, cy, r0, r1]) => {
+      ;[-1, 1].forEach(d => {
+        g.beginPath()
+        g.moveTo(lx * u, (cy + d * r0) * u)
+        g.quadraticCurveTo((lx - 3) * u, (cy + d * (r0 + 11)) * u, (lx - 8) * u + sway * 3 * u, (cy + d * r1) * u)
+        g.stroke()
+      })
+    })
+  })
+  // 4 节壳节（尾→头叠瓦；脊线向尾部轻轻下沉 = 只弯一点点）
+  const segs = [
+    [67, 139, 18, 21, -0.3, ['#ffb69c', '#ff7a52', '#c8431e']],
+    [84, 134, 21, 25, -0.22, ['#ffbca4', '#ff8058', '#d04824']],
+    [104, 130, 24, 29, -0.14, ['#ffc0a8', '#ff8560', '#d84f28']],
+    [128, 127, 27, 33, -0.06, ['#ffc4ae', '#ff8a66', '#dc5530']]
+  ]
+  segs.forEach(([cx, cy, rx, ry, rot, c]) => {
+    ell(g, cx * u, cy * u, rx * u, ry * u, rot)
+    g.fillStyle = vol(g, cx * u, (cy - 3) * u, ry * 1.25 * u, c[0], c[1], c[2])
+    g.fill()
+    g.strokeStyle = OUT
+    g.lineWidth = 3 * u
+    g.stroke()
+  })
+  // 大圆头（约占身长 1/3，盖住第 1 节 = 头胸甲缝线）
+  ell(g, 176 * u, 124 * u, 40 * u, 37 * u, 0)
+  g.fillStyle = vol(g, 176 * u, 120 * u, 50 * u, '#ffd2bf', '#ff8d66', '#d84f28')
+  g.fill()
+  g.strokeStyle = OUT
+  g.lineWidth = 3 * u
+  g.stroke()
+  // 每节上缘亮边（贴着深色缝线，读出分节）
+  g.strokeStyle = 'rgba(255,238,230,0.65)'
+  g.lineWidth = 3 * u
+  segs.concat([[176, 124, 40, 37, 0, null]]).forEach(([cx, cy, rx, ry, rot]) => {
+    g.save()
+    g.translate(cx * u, cy * u)
+    g.rotate(rot)
+    g.scale(rx / ry, 1)
+    g.beginPath()
+    g.arc(0, 0, (ry - 4.5) * u, Math.PI * 0.95, Math.PI * 1.45)
+    g.restore()
+    g.stroke()
+  })
+  // 大眼 + 腮红 + 微笑
+  reye(g, 190 * u, 105 * u, 9.5 * u)
+  reye(g, 190 * u, 143 * u, 9.5 * u)
+  cheek(g, 206 * u, 113 * u, 6.5 * u)
+  cheek(g, 206 * u, 135 * u, 6.5 * u)
+  g.strokeStyle = 'rgba(170,50,25,0.6)'
+  g.lineWidth = 3 * u
+  g.beginPath(); g.arc(212 * u, 124 * u, 4.5 * u, -0.6, 0.6); g.stroke()
+  glint(g, 162 * u, 104 * u, 24 * u, 10 * u, -0.25, 0.5)
+  glint(g, 102 * u, 116 * u, 18 * u, 7 * u, -0.12, 0.3)
 }
 
 // =============================================================
@@ -1262,34 +1461,34 @@ export function drawShrimp (g, S, sway) {
 // =============================================================
 export const CREATURES = [
   // —— 大件 ×6 ——
-  { key: 'turtle',    name: '小海龟', draw: drawTurtle,    count: 6, r: 36, speed: 6, spin: 0.32, tint: '#e4f4d4', line: '#5d9c42' },
-  { key: 'octopus',   name: '小章鱼', draw: drawOctopus,   count: 6, r: 38, speed: 8, spin: 0.42, tint: '#f8e4f0', line: '#b06090' },
-  { key: 'puffer',    name: '小河豚', draw: drawPuffer,    count: 6, r: 34, speed: 9, spin: 0.5, tint: '#fdf2d0', line: '#c08a1e', inflate: true },
+  { key: 'turtle',    name: '小海龟', draw: drawTurtle,    count: 6, r: 46, speed: 6, spin: 0.32, tint: '#e4f4d4', line: '#5d9c42' },
+  { key: 'octopus',   name: '小章鱼', draw: drawOctopus,   count: 6, r: 48, speed: 8, spin: 0.42, tint: '#f8e4f0', line: '#b06090' },
+  { key: 'puffer',    name: '小河豚', draw: drawPuffer,    count: 6, r: 40, speed: 9, spin: 0.5, tint: '#fdf2d0', line: '#c08a1e', inflate: true },
   // —— 中件 ×9 ——
   { key: 'goldfish',  name: '红金鱼', draw: drawGoldfish,  count: 9, r: 30, speed: 12, spin: 0.55, tint: '#ffe4cc', line: '#e0703f' },
   { key: 'koi',       name: '小锦鲤', draw: drawKoi,       count: 9, r: 31, speed: 12, spin: 0.5, tint: '#fff4e4', line: '#d9926a' },
   { key: 'clownfish', name: '小丑鱼', draw: drawClownfish, count: 9, r: 29, speed: 13, spin: 0.6, tint: '#ffe8d2', line: '#e0602a' },
   { key: 'bubblefish', name: '泡泡鱼', draw: drawBubblefish, count: 9, r: 29, speed: 10, spin: 0.45, tint: '#e4f0fc', line: '#5f92c8' },
-  { key: 'crab',      name: '小螃蟹', draw: drawCrab,      count: 9, r: 30, speed: 10, spin: 0.6, tint: '#ffe2d4', line: '#d05a30', sideways: true },
+  { key: 'crab',      name: '小螃蟹', draw: drawCrab,      count: 9, r: 32, speed: 10, spin: 0.6, tint: '#ffe2d4', line: '#d05a30', sideways: true },
   { key: 'frog',      name: '小青蛙', draw: drawFrog,      count: 9, r: 28, speed: 16, spin: 0.85, tint: '#e0f5d0', line: '#58a83c' },
   { key: 'seahorse',  name: '小海马', draw: drawSeahorse,  count: 9, r: 27, speed: 7, spin: 0.4, tint: '#fdedc8', line: '#c07c1a', upright: true },
   { key: 'shell',     name: '粉贝壳', draw: drawShell,     count: 9, r: 28, speed: 2,  spin: 0.2, tint: '#ffe6ec', line: '#cc7690', stationary: true },
   { key: 'starfish',  name: '小海星', draw: drawStarfish,  count: 9, r: 30, speed: 3,  spin: 0.2, tint: '#ffe8d0', line: '#c05e18', stationary: true, twirl: true },
   // —— 小件 ×12 ——
-  { key: 'shrimp',    name: '小粉虾', draw: drawShrimp,    count: 12, r: 22, speed: 14, spin: 0.75, tint: '#ffe6da', line: '#e0704f' },
-  { key: 'bluefish',  name: '小蓝鱼', draw: drawBluefish,  count: 12, r: 19, speed: 20, spin: 0.95, tint: '#e6f2fa', line: '#6a92b8', school: true },
-  { key: 'jelly',     name: '小水母', draw: drawJellyfish, count: 12, r: 24, speed: 7, spin: 0.3, tint: '#fbe4f2', line: '#b06898', upright: true },
+  { key: 'shrimp',    name: '小粉虾', draw: drawShrimp,    count: 12, r: 20, speed: 14, spin: 0.75, tint: '#ffe6da', line: '#e0704f' },
+  { key: 'bluefish',  name: '小蓝鱼', draw: drawBluefish,  count: 12, r: 17, speed: 20, spin: 0.95, tint: '#e6f2fa', line: '#6a92b8', school: true },
+  { key: 'jelly',     name: '小水母', draw: drawJellyfish, count: 12, r: 23, speed: 7, spin: 0.3, tint: '#fbe4f2', line: '#b06898', upright: true },
   // —— 彩蛋 ×3 ——
   { key: 'goldenkoi', name: '黄金锦鲤', draw: drawGoldenKoi, count: 3, r: 31, speed: 16, spin: 0.6, tint: '#fff6d4', line: '#cf9a1c', rare: true },
   // —— v19 新增 8 种（追加在末尾，保持既有图鉴位索引不变） ——
-  { key: 'dolphin',   name: '小海豚', draw: drawDolphin,   count: 6, r: 37, speed: 10, spin: 0.4, tint: '#e2f2f8', line: '#57859e' },
-  { key: 'ray',       name: '小魟鱼', draw: drawRay,       count: 6, r: 36, speed: 7,  spin: 0.35, tint: '#e0edf4', line: '#4a7590' },
-  { key: 'duck',      name: '橡皮鸭', draw: drawDuck,      count: 9, r: 30, speed: 8,  spin: 0.4, tint: '#fff6cc', line: '#d8a020', floaty: true },
+  { key: 'dolphin',   name: '小海豚', draw: drawDolphin,   count: 6, r: 46, speed: 10, spin: 0.4, tint: '#e2f2f8', line: '#57859e' },
+  { key: 'ray',       name: '小魟鱼', draw: drawRay,       count: 6, r: 44, speed: 7,  spin: 0.35, tint: '#e0edf4', line: '#4a7590' },
+  { key: 'duck',      name: '橡皮鸭', draw: drawDuck,      count: 9, r: 31, speed: 8,  spin: 0.4, tint: '#fff6cc', line: '#d8a020', floaty: true },
   { key: 'angelfish', name: '小神仙鱼', draw: drawAngelfish, count: 9, r: 29, speed: 11, spin: 0.5, tint: '#fdf4d8', line: '#b08a30' },
   { key: 'lantern',   name: '灯笼鱼', draw: drawLantern,   count: 9, r: 28, speed: 9,  spin: 0.45, tint: '#e6def4', line: '#5a4a8c' },
-  { key: 'crayfish',  name: '小龙虾', draw: drawCrayfish,  count: 9, r: 29, speed: 11, spin: 0.6, tint: '#ffe0d4', line: '#b03018' },
-  { key: 'urchin',    name: '小海胆', draw: drawUrchin,    count: 9, r: 24, speed: 2,  spin: 0.2, tint: '#ecdff8', line: '#6a3a9c', stationary: true, twirl: true },
-  { key: 'seaslug',   name: '小海兔', draw: drawSeaslug,   count: 12, r: 21, speed: 5, spin: 0.35, tint: '#dff2f8', line: '#2f88ac' }
+  { key: 'crayfish',  name: '小龙虾', draw: drawCrayfish,  count: 9, r: 31, speed: 11, spin: 0.6, tint: '#ffe0d4', line: '#b03018' },
+  { key: 'urchin',    name: '小海胆', draw: drawUrchin,    count: 9, r: 22, speed: 2,  spin: 0.2, tint: '#ecdff8', line: '#6a3a9c', stationary: true, twirl: true },
+  { key: 'seaslug',   name: '小海兔', draw: drawSeaslug,   count: 12, r: 19, speed: 5, spin: 0.35, tint: '#dff2f8', line: '#2f88ac' }
 ]
 
 // ---------- 🦆 橡皮鸭（夜市经典，永远浮在水面） ----------

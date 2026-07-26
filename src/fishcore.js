@@ -682,7 +682,7 @@ export function createGame (deps) {
 
   function makeFish (kind, dropIn) {
     const a = Math.random() * Math.PI * 2
-    const d = Math.sqrt(Math.random()) * (R - 44)
+    const d = Math.sqrt(Math.random()) * (R - CREATURES[kind].r - 10)
     const surf = dropIn || CREATURES[kind].floaty ? true : Math.random() > cfg.diveChance
     return {
       kind,
@@ -1259,7 +1259,7 @@ export function createGame (deps) {
       if (!swimmers.length) return false
       swimmers.forEach(f => {
         const a = Math.random() * Math.PI * 2
-        const d = Math.sqrt(Math.random()) * (R - 44)
+        const d = Math.sqrt(Math.random()) * (R - CREATURES[f.kind].r - 10)
         f.x = CX + Math.cos(a) * d
         f.y = CY + Math.sin(a) * d
         f.a = Math.random() * Math.PI * 2

@@ -1,6 +1,6 @@
 // 浏览器预览入口（捞鱼趣 v8）
 import { createGame } from './fishcore.js'
-import { play, startBgm, toggleMute, setMute } from './audio-web.js'
+import { play, startBgm, setMute } from './audio-web.js'
 
 const canvas = document.getElementById('game')
 const W = Math.min(400, window.innerWidth - 50)
@@ -38,8 +38,10 @@ canvas.addEventListener('pointerdown', e => {
 })
 
 const muteBtn = document.getElementById('mute')
+const muteLabel = m => (m ? '🔇 声音关' : '🔊 声音开')
+muteBtn.textContent = muteLabel(game.isMuted())
 muteBtn.addEventListener('click', () => {
-  muteBtn.textContent = toggleMute() ? '🔇 声音关' : '🔊 声音开'
+  muteBtn.textContent = muteLabel(game.toggleMuted())
 })
 
 function loop (t) {

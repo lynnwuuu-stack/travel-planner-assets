@@ -20,8 +20,8 @@ export function createGame (deps) {
   const BASIN_CAP = 48
 
   const CX = W / 2
-  const CY = Math.min(H * 0.44, H - 320)
-  const R = Math.min(W * 0.46, CY - 96)
+  const CY = Math.max(150, Math.min(H * 0.44, H - 320))
+  const R = Math.max(70, Math.min(W * 0.46, CY - 96))
 
   // ---------- 关卡难度曲线 ----------
   const KIND_ORDER = ['goldfish', 'clownfish', 'turtle', 'crab', 'bubblefish', 'frog', 'starfish', 'shrimp', 'octopus', 'puffer', 'seahorse', 'shell', 'bluefish', 'jelly', 'koi']
@@ -75,6 +75,7 @@ export function createGame (deps) {
     let en = storage.get('en')
     let ts = storage.get('ent')
     if (!ts) { en = EN_MAX; ts = Date.now() }
+    if (ts > Date.now()) ts = Date.now()   // 时钟回拨钳制：未来时间戳一律拉回当前
     if (en < EN_MAX) {
       const gain = Math.floor((Date.now() - ts) / EN_REGEN_MS)
       if (gain > 0) {
@@ -203,6 +204,7 @@ export function createGame (deps) {
   let dailyBtnRect = null
   let winShareRect = null
   let levelT0 = 0
+  let playT = 0                 // 纯游玩用时（弹窗/广告/排行不计入，用于三星评价）
   let winTime = 0
   let maxCombo = 0
   let confetti = []
@@ -319,6 +321,7 @@ export function createGame (deps) {
     setBanner(false)
     spawn()
     levelT0 = time
+    playT = 0
   }
   function setBanner (on) {
     if (bannerOn === on) return
@@ -343,6 +346,7 @@ export function createGame (deps) {
     state = 'playing'
     spawn()
     levelT0 = time
+    playT = 0
     // 每日礼包：+1 鱼食 +1 随机道具
     const today = todayNum()
     if (storage.get('day') !== today) {
@@ -610,6 +614,8 @@ export function createGame (deps) {
   // ---------- 道具（失败不消耗次数） ----------
   function applyTool (key) {
     if (key === 'out' || key === 'revive') {
+      if (key === 'revive' && state !== 'revive') return false
+      if (key === 'out' && state !== 'playing' && state !== 'revive') return false
       const alive = slots.filter(s => s.state !== 'pop')
       if (key === 'out' && !alive.length) return false
       alive.slice(0, 3).forEach(s => {
@@ -617,8 +623,9 @@ export function createGame (deps) {
         if (i >= 0) slots.splice(i, 1)
         fish.push(makeFish(s.kind, true))
       })
-      if (key === 'revive') {
-        reviveUsed = true
+      if (key === 'revive') reviveUsed = true
+      if (state === 'revive') {
+        // 复活广告、或广告期间被飞行鱼挤进 revive 后奖励落地的 out，都要恢复对局
         state = 'playing'
         setBanner(false)
         sfx('match')
@@ -690,10 +697,36 @@ export function createGame (deps) {
     return false
   }
 
+  let adPending = false
+  // 道具此刻是否有效（拉广告前先校验，避免看完广告发不出奖励）
+  function canUseTool (key) {
+    if (key === 'out') return slots.some(s => s.state !== 'pop')
+    if (key === 'catch') {
+      return slots.filter(s => s.state !== 'pop').length + flyingCount() < SLOT_COUNT &&
+        fish.some(f => f.state === 'swim')
+    }
+    if (key === 'mix') return fish.some(f => f.state === 'swim')
+    return true
+  }
+  // 广告看完后的发奖：失败不静默丢弃，补成 1 次免费使用
+  function grantAdReward (key) {
+    if (applyTool(key)) return
+    if (toolUses[key] != null) {
+      toolUses[key]++
+      const t = TOOLS.find(tt => tt.key === key)
+      floats.push({ x: W / 2, y: H * 0.3, text: (t ? t.emoji + ' ' + t.label : '道具') + ' 已存入 1 次，稍后可用', t: 0 })
+      sfx('click')
+    }
+  }
   function requestAd (key) {
+    if (adPending || adState) return
     track('ad_request', { key })
     if (deps.showAd) {
-      deps.showAd(ok => { if (ok) applyTool(key) })
+      adPending = true
+      deps.showAd(ok => {
+        adPending = false
+        if (ok) grantAdReward(key)
+      })
     } else {
       adState = { tool: key, t: 0 }
     }
@@ -701,7 +734,7 @@ export function createGame (deps) {
 
   function onTap (sx, sy) {
     if (!muted) startBgm()
-    if (adState) return
+    if (adState || adPending) return
     if (energyOpen) {
       if (inRect(energyAdRect, sx, sy)) requestAd('energy')
       else if (inRect(energyBuyRect, sx, sy)) {
@@ -769,35 +802,41 @@ export function createGame (deps) {
       if (deps.setMute) deps.setMute(muted)
       return
     }
-    if (inRect(shareRect, sx, sy)) {
-      track('share_tap', { level })
-      if (deps.share) deps.share(level)
-      else floats.push({ x: W / 2, y: H * 0.3, text: '📣 分享功能在微信内生效', t: 0 })
-      return
-    }
-    if (inRect(rankRect, sx, sy)) {
-      rankOpen = true
-      if (deps.openRank) deps.openRank(Math.round((W - 60) * 2), Math.round((H * 0.52) * 2))
-      return
-    }
-    if (inRect(feedRect, sx, sy)) {
-      if (feedLeft > 0) feed()
-      else requestAd('feed')
-      return
-    }
-    for (let i = 0; i < TOOLS.length; i++) {
-      if (inRect(toolRects[i], sx, sy)) {
-        const key = TOOLS[i].key
-        track('tool_tap', { key, free: toolUses[key] > 0 ? 1 : 0 })
-        if (toolUses[key] > 0) {
-          if (applyTool(key)) toolUses[key]--
-        } else {
-          requestAd(key)
-        }
+    // 新手引导第 1-2 步：锁住功能按钮，只允许捞鱼（防误触）
+    if (tutStep !== 1 && tutStep !== 2) {
+      if (inRect(shareRect, sx, sy)) {
+        track('share_tap', { level })
+        if (deps.share) deps.share(level)
+        else floats.push({ x: W / 2, y: H * 0.3, text: '📣 分享功能在微信内生效', t: 0 })
         return
       }
+      if (inRect(rankRect, sx, sy)) {
+        rankOpen = true
+        if (deps.openRank) deps.openRank(Math.round((W - 72) * 2), Math.round((H * 0.62 - 122) * 2))
+        return
+      }
+      if (inRect(feedRect, sx, sy)) {
+        if (feedLeft > 0) feed()
+        else requestAd('feed')
+        return
+      }
+      for (let i = 0; i < TOOLS.length; i++) {
+        if (inRect(toolRects[i], sx, sy)) {
+          const key = TOOLS[i].key
+          track('tool_tap', { key, free: toolUses[key] > 0 ? 1 : 0 })
+          if (toolUses[key] > 0) {
+            if (applyTool(key)) toolUses[key]--
+          } else if (canUseTool(key)) {
+            requestAd(key)
+          } else {
+            floats.push({ x: W / 2, y: H * 0.3, text: '现在用不上这个道具', t: 0 })
+            sfx('click')
+          }
+          return
+        }
+      }
     }
-    if (slots.length + flyingCount() >= SLOT_COUNT) return
+    if (slots.filter(s => s.state !== 'pop').length + flyingCount() >= SLOT_COUNT) return
     let best = null; let bd = 1e9
     for (const f of fish) {
       if (f.state !== 'swim' || f.k < 0.7) continue
@@ -861,6 +900,8 @@ export function createGame (deps) {
     }
     const alive = slots.filter(s => s.state !== 'pop').length
     if (alive >= SLOT_COUNT && same.length < MATCH) {
+      rankOpen = false
+      dailyOpen = false
       if (!reviveUsed) {
         state = 'revive'
         setBanner(true)
@@ -878,9 +919,11 @@ export function createGame (deps) {
     if (state !== 'playing') return
     if (queue.length === 0 && fish.every(f => f.state === 'gone') && slots.length === 0) {
       state = 'win'
-      winTime = Math.max(1, Math.round(time - levelT0))
+      rankOpen = false
+      dailyOpen = false
+      winTime = Math.max(1, Math.round(playT))
       winStars = winTime <= TOTAL * 1.3 ? 3 : winTime <= TOTAL * 2.2 ? 2 : 1
-      winEarn = 20 + level * 8 + Math.max(1, maxCombo) * 4 + winStars * 10
+      winEarn = 20 + Math.min(80, level * 8) + Math.min(24, Math.max(1, maxCombo) * 4) + winStars * 10
       winDoubled = false
       coins += winEarn
       saveCoins()
@@ -1011,8 +1054,6 @@ export function createGame (deps) {
         }
       }
     }
-    floats.forEach(ft => { ft.t += dt; ft.y -= 26 * dt })
-    floats = floats.filter(ft => ft.t < 1.2)
     pellets = pellets.filter(p => (p.life -= dt) > 0)
     ripples.forEach(r => { r.t += dt })
     ripples = ripples.filter(r => r.t < 1)
@@ -1136,6 +1177,25 @@ export function createGame (deps) {
         ctx.fillStyle = p.c.replace('%a', String(Math.max(0, 1 - p.t / 1.1)))
         ctx.beginPath(); ctx.arc(p.x, p.y, 2.6, 0, Math.PI * 2); ctx.fill()
       })
+    }
+    // 樱花夜市：花瓣飘落
+    if (theme.fx === 'petals') {
+      fxParts.forEach(p => {
+        ctx.save()
+        ctx.translate(p.x, p.y)
+        ctx.rotate(p.rot)
+        ctx.globalAlpha = Math.max(0.25, 1 - p.y / H)
+        ctx.fillStyle = '#f8b8cc'
+        ctx.beginPath()
+        ctx.ellipse(0, 0, 5, 3.2, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = 'rgba(255,235,242,0.7)'
+        ctx.beginPath()
+        ctx.ellipse(-1.2, -0.8, 2, 1.3, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
+      })
+      ctx.globalAlpha = 1
     }
 
     ctx.save()
@@ -1765,7 +1825,7 @@ export function createGame (deps) {
     ctx.stroke()
     ctx.fillStyle = canBuy ? '#7a5636' : '#8a8478'
     ctx.font = 'bold 15px sans-serif'
-    ctx.fillText('🐚 ' + EN_PRICE + ' 换 1 点体力（现有 ' + coins + '）', W / 2, energyBuyRect.y + bh2 / 2 + 1)
+    ctx.fillText('🐚 ' + EN_PRICE + ' 换 1 点体力（现有 ' + coins + '）', W / 2, energyBuyRect.y + bh2 / 2 + 1, bw - 18)
     energyCloseRect = { x: (W - 120) / 2, y: y + h - 48, w: 120, h: 34 }
     ctx.fillStyle = '#b8a894'
     ctx.font = '15px sans-serif'
@@ -1860,8 +1920,12 @@ export function createGame (deps) {
     const dt = last < 0 ? 1 / 60 : Math.min(0.05, (now - last) / 1000)
     last = now
     if (now - enChk > 1000) { enChk = now; if (energyN < EN_MAX) loadEnergy() }
+    if (state === 'playing' && !adState && !rankOpen && !dailyOpen) playT += dt
     bubs.forEach(b => { b.t += dt })
     bubs = bubs.filter(b => b.t < 1)
+    // 浮字提示在任何状态下都正常漂浮淡出（结算/复活界面上也不冻结）
+    floats.forEach(ft => { ft.t += dt; ft.y -= 26 * dt })
+    floats = floats.filter(ft => ft.t < 1.2)
     // 主题动效
     if (theme.fx === 'petals') {
       if (fxParts.length < 14 && Math.random() < dt * 3) {
@@ -1950,6 +2014,14 @@ export function createGame (deps) {
   return {
     frame,
     onTap,
+    // 统一静音通道（浏览器页面按钮与游戏内图标共用同一状态）
+    toggleMuted () {
+      muted = !muted
+      storage.set('mute', muted ? 1 : 0)
+      if (deps.setMute) deps.setMute(muted)
+      return muted
+    },
+    isMuted: () => muted,
     debugFill () { for (let k = 0; k < SLOT_COUNT; k++) addToSlots(k) },
     debugWin () { queue = []; fish = []; slots = []; checkWin() },
     debugStart () { if (state === 'title') startGame() }

@@ -61,24 +61,30 @@ function vibrate (type) {
 // 注意：小游戏累计注册用户数 ≥ 1000 才能申请开通流量主
 const AD_UNIT_ID = ''
 let rewardedAd = null
+let adShowing = false          // 并发保护：一次只允许一条激励视频在途
 function showAd (cb) {
-  if (!AD_UNIT_ID || !wx.createRewardedVideoAd) {
-    console.warn('[广告] 未配置 AD_UNIT_ID，开发模式直接发放道具')
-    setTimeout(() => cb(true), 300)
-    return
+  if (adShowing) return
+  adShowing = true
+  const done = ok => {
+    if (!adShowing) return     // 防止 onClose 与失败路径双触发
+    adShowing = false
+    cb(ok)
   }
   if (!rewardedAd) rewardedAd = wx.createRewardedVideoAd({ adUnitId: AD_UNIT_ID })
   const onClose = res => {
     rewardedAd.offClose(onClose)
-    cb(!res || res.isEnded)
+    done(!res || res.isEnded)
   }
   rewardedAd.onClose(onClose)
   rewardedAd.show().catch(() => {
     rewardedAd.load()
       .then(() => rewardedAd.show())
-      .catch(() => { rewardedAd.offClose(onClose); cb(false) })
+      .catch(() => { rewardedAd.offClose(onClose); done(false) })
   })
 }
+// 未配置广告位 ID 时不提供 showAd —— fishcore 会回落到内置 3 秒模拟广告
+// （全程屏蔽输入，不可连点刷奖励），接入流量主后填入 ID 即自动切换真广告
+const showAdDep = (AD_UNIT_ID && typeof wx.createRewardedVideoAd === 'function') ? showAd : null
 
 // ---- Banner 广告（结算/复活页展示）----
 // TODO: 开通流量主后填入 Banner 广告位 ID
@@ -154,7 +160,7 @@ const game = createGame({
   play,
   startBgm,
   setMute,
-  showAd,
+  showAd: showAdDep,
   banner,
   interstitial,
   vibrate,
@@ -170,8 +176,9 @@ const game = createGame({
 })
 
 wx.onTouchStart(e => {
-  const t = e.touches[0]
-  game.onTap(t.clientX, t.clientY)
+  // changedTouches 才是本次新落下的手指；多指快速点按时 touches[0] 会取到旧手指坐标
+  const t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0])
+  if (t) game.onTap(t.clientX, t.clientY)
 })
 
 function loop (t) {

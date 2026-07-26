@@ -3,8 +3,12 @@
   "packOptions": {
     "ignore": [
       { "type": "folder", "value": "src" },
+      { "type": "folder", "value": "docs" },
       { "type": "file", "value": "README.md" },
-      { "type": "file", "value": "icon.png" }
+      { "type": "file", "value": "icon.png" },
+      { "type": "file", "value": "earth.mp4" },
+      { "type": "file", "value": "splash.mp4" },
+      { "type": "file", "value": "jiayouya-v2.woff2" }
     ],
     "include": []
   },

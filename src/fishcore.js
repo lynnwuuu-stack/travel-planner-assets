@@ -193,11 +193,25 @@ export function createGame (deps) {
     track('level_start', { level })
     fish = []
     queue = []
-    CREATURES.forEach((def, k) => {
-      if (!def.rare && cfg.kinds.indexOf(def.key) === -1) return
-      const n = def.rare ? def.count : Math.max(3, Math.round(def.count * cfg.mult / 3) * 3)
-      for (let i = 0; i < n; i++) queue.push(k)
+    // 先按倍率算每种数量
+    const counts = CREATURES.map((def, k) => {
+      if (!def.rare && cfg.kinds.indexOf(def.key) === -1) return 0
+      return def.rare ? def.count : Math.max(3, Math.round(def.count * cfg.mult / 3) * 3)
     })
+    // 单关总量封顶（控制关卡时长在 2~4 分钟）：超出按最大种类裁 3 只
+    const CAP_TOTAL = 90
+    let total = counts.reduce((a, b) => a + b, 0)
+    while (total > CAP_TOTAL) {
+      let big = -1
+      counts.forEach((n, k) => {
+        if (CREATURES[k].rare) return
+        if (n > 3 && (big < 0 || n > counts[big])) big = k
+      })
+      if (big < 0) break
+      counts[big] -= 3
+      total -= 3
+    }
+    counts.forEach((n, k) => { for (let i = 0; i < n; i++) queue.push(k) })
     TOTAL = queue.length
     for (let i = queue.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
@@ -663,6 +677,23 @@ export function createGame (deps) {
       if (d < CREATURES[f.kind].r * 1.55 && d < bd) { best = f; bd = d }
     }
     if (!best) {
+      // 没点到浮面的 → 试试水下影子：戳一下把它唤上来
+      let diver = null; let dd = 1e9
+      for (const f of fish) {
+        if (f.state !== 'swim' || f.k >= 0.7) continue
+        const d = Math.hypot(sx - f.x, sy - f.y)
+        if (d < CREATURES[f.kind].r * 1.55 && d < dd) { diver = f; dd = d }
+      }
+      if (diver) {
+        diver.surf = true
+        diver.flipAt = time + cfg.surfBase + Math.random() * 3
+        ripples.push({ x: diver.x, y: diver.y, t: 0, big: false })
+        for (let i = 0; i < 3; i++) {
+          bubs.push({ x: diver.x + (Math.random() - 0.5) * 18, y: diver.y, r: 2 + Math.random() * 2.5, t: 0 })
+        }
+        sfx('click')
+        return
+      }
       if (Math.hypot(sx - CX, sy - CY) < R) {
         ripples.push({ x: sx, y: sy, t: 0, big: false })
         splashAt(sx, sy, 2)
@@ -1310,7 +1341,7 @@ export function createGame (deps) {
       ctx.fillText('学会啦！🎉', W / 2, y + 44)
       ctx.fillStyle = '#a08a70'
       ctx.font = '13.5px sans-serif'
-      ctx.fillText('潜下去的捞不到，等它浮上来', W / 2, y + 80)
+      ctx.fillText('潜下去的捞不到，戳一下影子把它唤上来', W / 2, y + 80)
       ctx.fillText('卡住了就用下面的道具（每局免费 1 次）', W / 2, y + 102)
       ctx.fillText('右上角撒鱼食能把鱼引上来', W / 2, y + 124)
       const bw2 = 150; const bh2 = 44
@@ -1557,6 +1588,7 @@ export function createGame (deps) {
       time += dt
       ripples.forEach(r => { r.t += dt })
       ripples = ripples.filter(r => r.t < 1)
+      if (state === 'title') titleDrift(dt)
       if (state === 'title' && Math.random() < dt * 1.2) {
         const a = Math.random() * Math.PI * 2
         const d = Math.random() * R * 0.8
@@ -1574,6 +1606,31 @@ export function createGame (deps) {
   }
 
   applyTheme(level)
+  // 标题页门面：几只小鱼慢慢游
+  for (let i = 0; i < 6; i++) {
+    const k = [0, 3, 5, 6, 10, 14][i % 6] % CREATURES.length
+    const f = makeFish(k, false)
+    f.surf = true
+    f.k = 1
+    fish.push(f)
+  }
+  function titleDrift (dt) {
+    for (const f of fish) {
+      const def = CREATURES[f.kind]
+      f.a += (Math.random() - 0.5) * def.spin * 1.2 * dt
+      const dc = Math.hypot(f.x - CX, f.y - CY)
+      if (dc > R - def.r - 14) {
+        const ta = Math.atan2(CY - f.y, CX - f.x)
+        let da = ta - f.a
+        while (da > Math.PI) da -= Math.PI * 2
+        while (da < -Math.PI) da += Math.PI * 2
+        f.a += da * Math.min(1, dt * 3)
+      }
+      f.x += Math.cos(f.a) * def.speed * 0.8 * dt
+      f.y += Math.sin(f.a) * def.speed * 0.8 * dt
+      f.t += dt
+    }
+  }
   return {
     frame,
     onTap,

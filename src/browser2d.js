@@ -38,7 +38,7 @@ canvas.addEventListener('pointerdown', e => {
 })
 
 const muteBtn = document.getElementById('mute')
-const muteLabel = m => (m ? '🔇 声音关' : '🔊 声音开')
+const muteLabel = m => (m ? '声音：关' : '声音：开')
 muteBtn.textContent = muteLabel(game.isMuted())
 muteBtn.addEventListener('click', () => {
   muteBtn.textContent = muteLabel(game.toggleMuted())

@@ -224,6 +224,19 @@ export function createGame (deps) {
   let reviveUsed = false
   let reviveRect = null
   let giveupRect = null
+  // ---------- 贝壳币 / 三星评价 / 图鉴 ----------
+  let coins = storage.get('coin') || 0
+  function saveCoins () { storage.set('coin', coins) }
+  const EN_PRICE = 150               // 贝壳换 1 点体力
+  let dex = storage.get('dex') || 0
+  function dexCount () { let n = 0; for (let i = 0; i < CREATURES.length; i++) if (dex & (1 << i)) n++; return n }
+  let dexOpen = false
+  let dexBtnRect = null
+  let winStars = 0
+  let winEarn = 0
+  let winDoubled = false
+  let doubleRect = null
+  let energyBuyRect = null
 
   const slotSize = Math.min((W * 0.92) / SLOT_COUNT, 56)
   const trayW = slotSize * SLOT_COUNT
@@ -336,6 +349,8 @@ export function createGame (deps) {
       storage.set('day', today)
       feedLeft = Math.min(9, feedLeft + 1)
       grantEnergy(2)
+      coins += 50
+      saveCoins()
       const key = TOOLS[Math.floor(Math.random() * TOOLS.length)].key
       toolUses[key]++
       dailyTool = TOOLS.find(t => t.key === key)
@@ -629,6 +644,17 @@ export function createGame (deps) {
       scoop(pick)
       return true
     }
+    if (key === 'double') {
+      if (state === 'win' && !winDoubled) {
+        winDoubled = true
+        coins += winEarn
+        saveCoins()
+        floats.push({ x: W / 2, y: H * 0.3, text: '🐚 +' + winEarn + ' 翻倍到手！', t: 0 })
+        track('double_ad', { level })
+        sfx('win')
+      }
+      return true
+    }
     if (key === 'energy') {
       grantEnergy(2)
       floats.push({ x: W / 2, y: H * 0.3, text: '⚡ 体力 +2', t: 0 })
@@ -678,10 +704,26 @@ export function createGame (deps) {
     if (adState) return
     if (energyOpen) {
       if (inRect(energyAdRect, sx, sy)) requestAd('energy')
-      else if (inRect(energyCloseRect, sx, sy)) { energyOpen = false; pendingEnergy = null }
+      else if (inRect(energyBuyRect, sx, sy)) {
+        if (coins >= EN_PRICE) {
+          coins -= EN_PRICE
+          saveCoins()
+          grantEnergy(1)
+          track('energy_buy', { level })
+          sfx('match')
+          resumePending()
+        } else {
+          sfx('click')
+        }
+      } else if (inRect(energyCloseRect, sx, sy)) { energyOpen = false; pendingEnergy = null }
+      return
+    }
+    if (dexOpen) {
+      dexOpen = false
       return
     }
     if (state === 'title') {
+      if (inRect(dexBtnRect, sx, sy)) { dexOpen = true; track('dex_open', { level }); sfx('click'); return }
       if (inRect(titleStartRect, sx, sy)) { if (tryBegin('start')) startGame() }
       return
     }
@@ -704,6 +746,11 @@ export function createGame (deps) {
       return
     }
     if (state !== 'playing') {
+      if (state === 'win' && !winDoubled && inRect(doubleRect, sx, sy)) {
+        track('double_tap', { level })
+        requestAd('double')
+        return
+      }
       if (state === 'win' && inRect(winShareRect, sx, sy)) {
         track('share_tap', { level, from: 'win' })
         if (deps.share) deps.share(level, winTime)
@@ -786,6 +833,11 @@ export function createGame (deps) {
 
   // ---------- 托盘 ----------
   function addToSlots (kind) {
+    if (!(dex & (1 << kind))) {
+      dex |= (1 << kind)
+      storage.set('dex', dex)
+      floats.push({ x: W / 2, y: H * 0.3, text: '📖 图鉴点亮 · ' + CREATURES[kind].name, t: 0 })
+    }
     const entry = { kind, x: null, state: 'in', t: 0 }
     let idx = slots.findIndex(s => s.kind > kind)
     if (idx === -1) idx = slots.length
@@ -827,6 +879,11 @@ export function createGame (deps) {
     if (queue.length === 0 && fish.every(f => f.state === 'gone') && slots.length === 0) {
       state = 'win'
       winTime = Math.max(1, Math.round(time - levelT0))
+      winStars = winTime <= TOTAL * 1.3 ? 3 : winTime <= TOTAL * 2.2 ? 2 : 1
+      winEarn = 20 + level * 8 + Math.max(1, maxCombo) * 4 + winStars * 10
+      winDoubled = false
+      coins += winEarn
+      saveCoins()
       setBanner(true)
       // 胜利彩带
       for (let i = 0; i < 44; i++) {
@@ -1263,6 +1320,21 @@ export function createGame (deps) {
       ctx.stroke()
       ctx.fillStyle = energyN > 0 ? '#7a5636' : '#d05540'
       ctx.fillText(enTxt, W / 2, enY + 15)
+      // 贝壳余额 + 图鉴入口
+      const cdTxt = '🐚 ' + coins + ' · 📖 图鉴 ' + dexCount() + '/' + CREATURES.length
+      ctx.font = 'bold 13px sans-serif'
+      const cdW = Math.max(120, ctx.measureText(cdTxt).width + 30)
+      dexBtnRect = { x: W / 2 - cdW / 2, y: enY + 36, w: cdW, h: 28 }
+      ctx.fillStyle = 'rgba(255,250,240,0.92)'
+      rr2(dexBtnRect.x, dexBtnRect.y, cdW, 28, 14)
+      ctx.fill()
+      ctx.strokeStyle = '#e8b070'
+      ctx.lineWidth = 2
+      rr2(dexBtnRect.x, dexBtnRect.y, cdW, 28, 14)
+      ctx.stroke()
+      ctx.fillStyle = '#7a5636'
+      ctx.fillText(cdTxt, W / 2, dexBtnRect.y + 15)
+      if (dexOpen) drawDexPanel()
       if (energyOpen && !adState) drawEnergyPanel()
       if (adState) drawAdModal()
       return
@@ -1469,7 +1541,7 @@ export function createGame (deps) {
       ctx.fillText('🎁 每日礼包', W / 2, y + 44)
       ctx.font = '16px sans-serif'
       ctx.fillStyle = '#a08a70'
-      ctx.fillText('⚡ 体力 ×2 　🍚 鱼食 ×1', W / 2, y + 86)
+      ctx.fillText('⚡ 体力 ×2 　🍚 鱼食 ×1 　🐚 ×50', W / 2, y + 86)
       if (dailyTool) ctx.fillText(dailyTool.emoji + ' ' + dailyTool.label + ' ×1', W / 2, y + 114)
       const bw = 150; const bh = 44
       dailyBtnRect = { x: (W - bw) / 2, y: y + h - 62, w: bw, h: bh }
@@ -1549,7 +1621,7 @@ export function createGame (deps) {
     if (state === 'win' || state === 'lose') {
       ctx.fillStyle = 'rgba(80,55,30,0.5)'
       ctx.fillRect(0, 0, W, H)
-      const w = Math.min(W * 0.8, 300); const h = 200
+      const w = Math.min(W * 0.8, 300); const h = state === 'win' ? 288 : 200
       const x = (W - w) / 2; const y = (H - h) / 2
       ctx.save()
       ctx.shadowColor = 'rgba(0,0,0,0.4)'
@@ -1560,13 +1632,35 @@ export function createGame (deps) {
       ctx.restore()
       ctx.fillStyle = '#7a5636'
       ctx.font = 'bold 26px sans-serif'
-      ctx.fillText(state === 'win' ? '第 ' + level + ' 关通关！🎉' : '差一点点…', W / 2, y + 48)
+      ctx.fillText(state === 'win' ? '第 ' + level + ' 关通关！🎉' : '差一点点…', W / 2, y + 44)
       if (state === 'win') {
+        // 三星评价
+        ctx.font = '26px sans-serif'
+        for (let i = 0; i < 3; i++) {
+          ctx.fillStyle = i < winStars ? '#f0b429' : 'rgba(160,138,112,0.3)'
+          ctx.fillText('★', W / 2 + (i - 1) * 34, y + 78)
+        }
         ctx.fillStyle = '#a08a70'
-        ctx.font = '14px sans-serif'
-        ctx.fillText('用时 ' + winTime + ' 秒 · 最高 ' + Math.max(1, maxCombo) + ' 连消', W / 2, y + 82)
-        ctx.font = '12.5px sans-serif'
-        ctx.fillText('下一站 · ' + themeFor(level + 1).name + '：' + levelConfig(level + 1).kinds.length + ' 种小家伙', W / 2, y + 106)
+        ctx.font = '13px sans-serif'
+        ctx.fillText('用时 ' + winTime + ' 秒 · 最高 ' + Math.max(1, maxCombo) + ' 连消', W / 2, y + 104)
+        ctx.fillStyle = '#c98a2e'
+        ctx.font = 'bold 18px sans-serif'
+        ctx.fillText('🐚 +' + winEarn + (winDoubled ? ' ×2' : ''), W / 2, y + 128)
+        if (!winDoubled) {
+          const dw = w - 76; const dh = 40
+          doubleRect = { x: (W - dw) / 2, y: y + 146, w: dw, h: dh }
+          ctx.fillStyle = '#7cb85c'
+          rr2(doubleRect.x, doubleRect.y, dw, dh, 20)
+          ctx.fill()
+          ctx.fillStyle = '#ffffff'
+          ctx.font = 'bold 16px sans-serif'
+          ctx.fillText('📺 看广告双倍领取', W / 2, doubleRect.y + dh / 2 + 1)
+        } else {
+          doubleRect = null
+          ctx.fillStyle = '#7cb85c'
+          ctx.font = 'bold 15px sans-serif'
+          ctx.fillText('✅ 已翻倍入账', W / 2, y + 164)
+        }
       }
       const bw = 150; const bh = 48
       restartRect = { x: (W - bw) / 2, y: y + h - 72, w: bw, h: bh }
@@ -1621,7 +1715,7 @@ export function createGame (deps) {
     ctx.textBaseline = 'middle'
     ctx.fillStyle = 'rgba(80,55,30,0.55)'
     ctx.fillRect(0, 0, W, H)
-    const w = Math.min(W * 0.84, 320); const h = 262
+    const w = Math.min(W * 0.84, 320); const h = 312
     const x = (W - w) / 2; const y = (H - h) / 2
     ctx.save()
     ctx.shadowColor = 'rgba(0,0,0,0.4)'
@@ -1658,10 +1752,75 @@ export function createGame (deps) {
     ctx.fillStyle = '#ffffff'
     ctx.font = 'bold 19px sans-serif'
     ctx.fillText('📺 看广告 +2 体力', W / 2, energyAdRect.y + bh / 2 + 1)
+    // 贝壳换体力
+    const canBuy = coins >= EN_PRICE
+    const bh2 = 40
+    energyBuyRect = { x: (W - bw) / 2, y: y + 212, w: bw, h: bh2 }
+    ctx.fillStyle = canBuy ? 'rgba(255,250,240,0.95)' : 'rgba(200,192,178,0.5)'
+    rr2(energyBuyRect.x, energyBuyRect.y, bw, bh2, 20)
+    ctx.fill()
+    ctx.strokeStyle = canBuy ? '#e8b070' : '#a89a86'
+    ctx.lineWidth = 2
+    rr2(energyBuyRect.x, energyBuyRect.y, bw, bh2, 20)
+    ctx.stroke()
+    ctx.fillStyle = canBuy ? '#7a5636' : '#8a8478'
+    ctx.font = 'bold 15px sans-serif'
+    ctx.fillText('🐚 ' + EN_PRICE + ' 换 1 点体力（现有 ' + coins + '）', W / 2, energyBuyRect.y + bh2 / 2 + 1)
     energyCloseRect = { x: (W - 120) / 2, y: y + h - 48, w: 120, h: 34 }
     ctx.fillStyle = '#b8a894'
     ctx.font = '15px sans-serif'
     ctx.fillText('先休息一下', W / 2, energyCloseRect.y + 17)
+  }
+
+  // ---------- 捞鱼图鉴 ----------
+  function drawDexPanel () {
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = 'rgba(80,55,30,0.55)'
+    ctx.fillRect(0, 0, W, H)
+    const cols = 4
+    const w = Math.min(W * 0.92, 344)
+    const cell = (w - 36) / cols
+    const rows = Math.ceil(CREATURES.length / cols)
+    const h = 104 + rows * (cell + 20) + 26
+    const x = (W - w) / 2; const y = (H - h) / 2
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,0.4)'
+    ctx.shadowBlur = 20
+    ctx.fillStyle = '#fffaf0'
+    rr2(x, y, w, h, 20)
+    ctx.fill()
+    ctx.restore()
+    ctx.fillStyle = '#7a5636'
+    ctx.font = 'bold 22px sans-serif'
+    ctx.fillText('📖 捞鱼图鉴 ' + dexCount() + '/' + CREATURES.length, W / 2, y + 40)
+    ctx.fillStyle = '#a08a70'
+    ctx.font = '12.5px sans-serif'
+    ctx.fillText('捞到过的小家伙会点亮', W / 2, y + 68)
+    const gy = y + 92
+    CREATURES.forEach((def, i) => {
+      const cx2 = x + 18 + (i % cols) * cell + cell / 2
+      const cy2 = gy + Math.floor(i / cols) * (cell + 20) + cell / 2
+      if (dex & (1 << i)) {
+        const sc = cell * 0.86
+        ctx.drawImage(icons[i], cx2 - sc / 2, cy2 - sc / 2, sc, sc)
+        ctx.fillStyle = '#7a5636'
+        ctx.font = '10.5px sans-serif'
+        ctx.fillText(def.name, cx2, cy2 + cell / 2 + 8)
+      } else {
+        ctx.fillStyle = 'rgba(165,150,125,0.28)'
+        ctx.beginPath(); ctx.arc(cx2, cy2, cell * 0.37, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = 'rgba(125,110,90,0.75)'
+        ctx.font = 'bold 19px sans-serif'
+        ctx.fillText('?', cx2, cy2 + 1)
+        ctx.fillStyle = 'rgba(160,138,112,0.65)'
+        ctx.font = '10.5px sans-serif'
+        ctx.fillText('？？？', cx2, cy2 + cell / 2 + 8)
+      }
+    })
+    ctx.fillStyle = '#b8a894'
+    ctx.font = '13px sans-serif'
+    ctx.fillText('点任意处关闭', W / 2, y + h - 22)
   }
 
   // ---------- 模拟激励视频弹窗 ----------

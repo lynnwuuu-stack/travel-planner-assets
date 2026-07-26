@@ -13,7 +13,7 @@ export function createGame (deps) {
   const ctx = canvas.getContext('2d')
   ctx.scale(DPR, DPR)
 
-  const TITLE = '捞鱼趣'
+  const TITLE = '夜市抓金鱼'
   const MATCH = 3
   const SLOT_COUNT = 7
   const FEED_MAX = 3
@@ -34,6 +34,23 @@ export function createGame (deps) {
       diveBase: Math.min(5.5, 2 + lv * 0.35)
     }
   }
+  // ---------- 夜市摊位主题（按关卡轮换） ----------
+  const THEMES = [
+    { key: 'classic', name: '经典夜市', bg: ['#fdf3e2', '#f7e3cb'], basin: '#ffffff', rim: '#ff6f61', outline: '#5b4632',
+      water: ['#b2e9ef', '#7fd0dd', '#57b4c8'], sil: '#3d93ad', vig: 'rgba(120,80,40,0.14)', ink: '#6b4e35', sub: '#a08a70',
+      bokeh: ['rgba(255,160,90,', 'rgba(120,190,230,'], fx: null },
+    { key: 'starry', name: '星光夜市', bg: ['#232840', '#3c3352'], basin: '#f4f1e8', rim: '#3f6bb5', outline: '#20243a',
+      water: ['#63c7c9', '#3d9db2', '#26708a'], sil: '#2c7d96', vig: 'rgba(10,12,30,0.32)', ink: '#ffeed6', sub: '#b9aec9',
+      bokeh: ['rgba(255,180,100,', 'rgba(150,200,255,'], fx: 'stars' },
+    { key: 'sakura', name: '樱花夜市', bg: ['#ffe8f0', '#ffd6e4'], basin: '#fffaf5', rim: '#e8799a', outline: '#8a5a68',
+      water: ['#cfe9f5', '#a4cfe4', '#7fb0cc'], sil: '#6a94b0', vig: 'rgba(150,70,100,0.12)', ink: '#8a4a62', sub: '#c08aa0',
+      bokeh: ['rgba(255,150,180,', 'rgba(255,210,230,'], fx: 'petals' },
+    { key: 'guochao', name: '国潮庙会', bg: ['#8f1f28', '#5f1218'], basin: '#fff2d8', rim: '#e8b040', outline: '#4a1610',
+      water: ['#8fd4c8', '#5cb0a4', '#3d8a80'], sil: '#2f6e66', vig: 'rgba(60,10,10,0.3)', ink: '#ffe8b0', sub: '#e8b98a',
+      bokeh: ['rgba(255,200,90,', 'rgba(255,120,90,'], fx: 'fireworks' }
+  ]
+  let theme = THEMES[0]
+  const themeFor = lv => THEMES[(lv - 1) % THEMES.length]
   const storage = deps.storage || { get: () => 0, set: () => {} }
   const track = deps.track || function () {}
   let muted = !!storage.get('mute')
@@ -61,15 +78,18 @@ export function createGame (deps) {
     }
     return fs
   })
-  const silhouettes = CREATURES.map((def, k) => {
-    const c = makeCanvas(SPR, SPR)
-    const g = c.getContext('2d')
-    g.drawImage(frames[k][1], 0, 0)
-    g.globalCompositeOperation = 'source-in'
-    g.fillStyle = '#3d93ad'
-    g.fillRect(0, 0, SPR, SPR)
-    return c
-  })
+  let silhouettes = []
+  function buildSilhouettes () {
+    silhouettes = CREATURES.map((def, k) => {
+      const c = makeCanvas(SPR, SPR)
+      const g = c.getContext('2d')
+      g.drawImage(frames[k][1], 0, 0)
+      g.globalCompositeOperation = 'source-in'
+      g.fillStyle = theme.sil
+      g.fillRect(0, 0, SPR, SPR)
+      return c
+    })
+  }
   const icons = CREATURES.map((def, k) => {
     const S = 160
     const c = makeCanvas(S, S)
@@ -168,6 +188,7 @@ export function createGame (deps) {
     }
   }
   function spawn () {
+    applyTheme(level)
     cfg = levelConfig(level)
     track('level_start', { level })
     fish = []
@@ -254,6 +275,14 @@ export function createGame (deps) {
   ;[[1.4, 0.8], [2.9, 0.85], [4.6, 0.78]].forEach(([ang, rr], ki) => {
     kelps.push({ x: CX + Math.cos(ang) * R * rr, y: CY + Math.sin(ang) * R * rr, ph: ki * 2.1 })
   })
+  let fxParts = []
+  const stars = []
+  {
+    const skyMax = Math.max(60, CY - R - 40)
+    for (let i = 0; i < 24; i++) {
+      stars.push({ x: (i * 151 + 30) % W, y: (i * 83) % skyMax, r: 1 + (i % 3), ph: i * 0.7 })
+    }
+  }
   const sparkles = []
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2
@@ -271,76 +300,121 @@ export function createGame (deps) {
   }
   const rr2 = (x, y, w, h, r) => rr2on(ctx, x, y, w, h, r)
 
-  // ---------- 静态场景层（预渲染一次，性能关键） ----------
-  const bgLayer = (() => {
-    const c = makeCanvas(W * 2, H * 2)
+  // ---------- 静态场景层（按主题预渲染，性能关键） ----------
+  let bgLayer = null
+  function buildBg () {
+    const c = bgLayer || makeCanvas(W * 2, H * 2)
+    bgLayer = c
     const g = c.getContext('2d')
-    g.scale(2, 2)
-    // 庙会暖底
+    g.setTransform(2, 0, 0, 2, 0, 0)
+    // 摊位底色
     const bg = g.createLinearGradient(0, 0, 0, H)
-    bg.addColorStop(0, '#fdf3e2')
-    bg.addColorStop(1, '#f7e3cb')
+    bg.addColorStop(0, theme.bg[0])
+    bg.addColorStop(1, theme.bg[1])
     g.fillStyle = bg
     g.fillRect(0, 0, W, H)
-    // 彩色 bokeh（静态化）
+    // 彩色 bokeh
     for (let i = 0; i < 9; i++) {
       const bx = (i * 97 + 40) % W
       const by = (i * 53) % 90
       const br = 14 + (i * 31) % 22
       const warm = i % 3 !== 0
       const g2 = g.createRadialGradient(bx, by, 1, bx, by, br)
-      g2.addColorStop(0, warm ? 'rgba(255,160,90,0.13)' : 'rgba(120,190,230,0.10)')
+      g2.addColorStop(0, theme.bokeh[warm ? 0 : 1] + '0.13)')
       g2.addColorStop(1, 'rgba(255,255,255,0)')
       g.fillStyle = g2
       g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill()
     }
+    // 星光夜市：月亮
+    if (theme.key === 'starry') {
+      const mx = W - 64; const my = 64
+      const glow = g.createRadialGradient(mx, my, 6, mx, my, 70)
+      glow.addColorStop(0, 'rgba(255,240,200,0.5)')
+      glow.addColorStop(1, 'rgba(255,240,200,0)')
+      g.fillStyle = glow
+      g.beginPath(); g.arc(mx, my, 70, 0, Math.PI * 2); g.fill()
+      g.fillStyle = '#fff4d8'
+      g.beginPath(); g.arc(mx, my, 26, 0, Math.PI * 2); g.fill()
+      g.fillStyle = theme.bg[0]
+      g.beginPath(); g.arc(mx - 12, my - 8, 22, 0, Math.PI * 2); g.fill()
+    }
+    // 国潮庙会：一对大红灯笼
+    if (theme.key === 'guochao') {
+      ;[[52, 30], [W - 52, 22]].forEach(([lx, ty]) => {
+        g.strokeStyle = 'rgba(90,20,15,0.8)'
+        g.lineWidth = 2.5
+        g.beginPath(); g.moveTo(lx, 0); g.lineTo(lx, ty); g.stroke()
+        g.fillStyle = '#e8b040'
+        g.fillRect(lx - 9, ty, 18, 6)
+        const lg = g.createRadialGradient(lx - 8, ty + 26, 4, lx, ty + 30, 30)
+        lg.addColorStop(0, '#ff8060')
+        lg.addColorStop(1, '#d92818')
+        g.fillStyle = lg
+        g.save()
+        g.translate(lx, ty + 30)
+        g.scale(1.15, 1)
+        g.beginPath(); g.arc(0, 0, 24, 0, Math.PI * 2); g.fill()
+        g.restore()
+        g.strokeStyle = 'rgba(255,220,150,0.5)'
+        g.lineWidth = 1.5
+        ;[-10, 0, 10].forEach(ox => {
+          g.beginPath()
+          g.moveTo(lx + ox, ty + 8)
+          g.quadraticCurveTo(lx + ox * 1.3, ty + 30, lx + ox, ty + 52)
+          g.stroke()
+        })
+        g.fillStyle = '#e8b040'
+        g.fillRect(lx - 7, ty + 52, 14, 5)
+        g.strokeStyle = '#e8b040'
+        g.lineWidth = 2
+        g.beginPath(); g.moveTo(lx, ty + 57); g.lineTo(lx, ty + 72); g.stroke()
+      })
+    }
     // 盆底投影
-    g.strokeStyle = 'rgba(120,80,50,0.12)'
+    g.strokeStyle = 'rgba(60,40,25,0.15)'
     g.lineWidth = 14
     g.beginPath(); g.arc(CX, CY + 6, R + 27, 0.25, Math.PI - 0.25); g.stroke()
-    // 白瓷盆 + 珊瑚红边
-    g.fillStyle = '#ffffff'
+    // 瓷盆 + 主题色盆边
+    g.fillStyle = theme.basin
     g.beginPath(); g.arc(CX, CY, R + 26, 0, Math.PI * 2); g.fill()
-    g.strokeStyle = '#ff6f61'
+    g.strokeStyle = theme.rim
     g.lineWidth = 8
     g.beginPath(); g.arc(CX, CY, R + 21, 0, Math.PI * 2); g.stroke()
-    g.strokeStyle = '#5b4632'
+    g.strokeStyle = theme.outline
     g.lineWidth = 4
     g.beginPath(); g.arc(CX, CY, R + 26, 0, Math.PI * 2); g.stroke()
-    // 清亮水面
+    // 水面
     const water = g.createRadialGradient(CX - R * 0.3, CY - R * 0.35, R * 0.1, CX, CY, R * 1.05)
-    water.addColorStop(0, '#b2e9ef')
-    water.addColorStop(0.7, '#7fd0dd')
-    water.addColorStop(1, '#57b4c8')
+    water.addColorStop(0, theme.water[0])
+    water.addColorStop(0.7, theme.water[1])
+    water.addColorStop(1, theme.water[2])
     g.fillStyle = water
     g.beginPath(); g.arc(CX, CY, R, 0, Math.PI * 2); g.fill()
-    g.strokeStyle = 'rgba(40,110,140,0.3)'
+    g.strokeStyle = 'rgba(0,0,0,0.16)'
     g.lineWidth = 8
     g.beginPath(); g.arc(CX, CY, R - 3, 0, Math.PI * 2); g.stroke()
     g.strokeStyle = 'rgba(255,255,255,0.5)'
     g.lineWidth = 5
     g.beginPath(); g.arc(CX, CY, R - 10, -2.6, -0.9); g.stroke()
-    // 盆底装饰（裁剪到水面内）
+    // 盆底装饰
     g.save()
     g.beginPath(); g.arc(CX, CY, R, 0, Math.PI * 2); g.clip()
-    // 鹅卵石
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2 + 0.9
       const rr = 0.3 + (i % 4) * 0.16
       const px = CX + Math.cos(a) * R * rr
       const py = CY + Math.sin(a) * R * rr
-      const s = 7 + (i * 13) % 9
+      const sz = 7 + (i * 13) % 9
       g.save()
       g.translate(px, py)
       g.rotate(i)
       g.scale(1.3, 1)
       g.fillStyle = 'rgba(140,165,185,0.35)'
-      g.beginPath(); g.arc(0, 0, s, 0, Math.PI * 2); g.fill()
+      g.beginPath(); g.arc(0, 0, sz, 0, Math.PI * 2); g.fill()
       g.fillStyle = 'rgba(200,220,235,0.25)'
-      g.beginPath(); g.arc(-s * 0.25, -s * 0.25, s * 0.45, 0, Math.PI * 2); g.fill()
+      g.beginPath(); g.arc(-sz * 0.25, -sz * 0.25, sz * 0.45, 0, Math.PI * 2); g.fill()
       g.restore()
     }
-    // 珊瑚丛
     corals.forEach(cc => {
       g.save()
       g.translate(cc.x, cc.y)
@@ -363,8 +437,15 @@ export function createGame (deps) {
       g.restore()
     })
     g.restore()
-    return c
-  })()
+  }
+  function applyTheme (lv) {
+    const t = themeFor(lv)
+    if (t === theme && bgLayer) return
+    theme = t
+    fxParts = []
+    buildBg()
+    buildSilhouettes()
+  }
 
   // ---------- 交互 ----------
   const inRect = (r, x, y) => r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h
@@ -864,6 +945,29 @@ export function createGame (deps) {
   function render () {
     // 静态层一把梭
     ctx.drawImage(bgLayer, 0, 0, W, H)
+    // 星光夜市：星星闪烁
+    if (theme.fx === 'stars') {
+      stars.forEach(st => {
+        const tw = 0.35 + 0.65 * Math.max(0, Math.sin(time * 1.8 + st.ph))
+        ctx.fillStyle = 'rgba(255,244,216,' + tw + ')'
+        ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2); ctx.fill()
+        if (st.r > 2) {
+          ctx.strokeStyle = 'rgba(255,244,216,' + tw * 0.5 + ')'
+          ctx.lineWidth = 1
+          ctx.beginPath()
+          ctx.moveTo(st.x - st.r * 2.4, st.y); ctx.lineTo(st.x + st.r * 2.4, st.y)
+          ctx.moveTo(st.x, st.y - st.r * 2.4); ctx.lineTo(st.x, st.y + st.r * 2.4)
+          ctx.stroke()
+        }
+      })
+    }
+    // 国潮庙会：烟花
+    if (theme.fx === 'fireworks') {
+      fxParts.forEach(p => {
+        ctx.fillStyle = p.c.replace('%a', String(Math.max(0, 1 - p.t / 1.1)))
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.6, 0, Math.PI * 2); ctx.fill()
+      })
+    }
 
     ctx.save()
     ctx.beginPath(); ctx.arc(CX, CY, R, 0, Math.PI * 2); ctx.clip()
@@ -981,8 +1085,8 @@ export function createGame (deps) {
     })
     // 轻暗角
     const vig = ctx.createRadialGradient(CX, H * 0.45, R * 1.1, CX, H * 0.45, Math.max(W, H) * 0.8)
-    vig.addColorStop(0, 'rgba(120,80,40,0)')
-    vig.addColorStop(1, 'rgba(120,80,40,0.14)')
+    vig.addColorStop(0, 'rgba(0,0,0,0)')
+    vig.addColorStop(1, theme.vig)
     ctx.fillStyle = vig
     ctx.fillRect(0, 0, W, H)
 
@@ -994,13 +1098,13 @@ export function createGame (deps) {
       ctx.save()
       ctx.shadowColor = 'rgba(120,70,30,0.3)'
       ctx.shadowOffsetY = 4
-      ctx.fillStyle = '#6b4e35'
-      ctx.font = 'bold 46px sans-serif'
+      ctx.fillStyle = theme.ink
+      ctx.font = 'bold 42px sans-serif'
       ctx.fillText('🐟 ' + TITLE, W / 2, H * 0.3 + bob)
       ctx.restore()
-      ctx.fillStyle = '#a08a70'
+      ctx.fillStyle = theme.sub
       ctx.font = '15px sans-serif'
-      ctx.fillText('夜市捞鱼 · 三消解压', W / 2, H * 0.3 + 44 + bob)
+      ctx.fillText('逛夜市 · 捞金鱼 · 三消解压', W / 2, H * 0.3 + 44 + bob)
       // 关卡徽章
       ctx.fillStyle = 'rgba(255,250,240,0.95)'
       rr2(W / 2 - 62, H * 0.44, 124, 34, 17)
@@ -1011,7 +1115,7 @@ export function createGame (deps) {
       ctx.stroke()
       ctx.fillStyle = '#7a5636'
       ctx.font = 'bold 15px sans-serif'
-      ctx.fillText(level > 1 ? '继续 · 第 ' + level + ' 关' : '第 1 关', W / 2, H * 0.44 + 18)
+      ctx.fillText((level > 1 ? '第 ' + level + ' 关 · ' : '') + theme.name, W / 2, H * 0.44 + 18)
       // 开始按钮（呼吸）
       const pw = 210 + Math.sin(time * 3) * 5
       const ph = 62
@@ -1026,9 +1130,9 @@ export function createGame (deps) {
       ctx.fillStyle = '#ffffff'
       ctx.font = 'bold 24px sans-serif'
       ctx.fillText('🎣 开始捞鱼', W / 2, titleStartRect.y + ph / 2 + 1)
-      ctx.fillStyle = '#b8a48c'
+      ctx.fillStyle = theme.sub
       ctx.font = '12.5px sans-serif'
-      ctx.fillText('全部原创小生物 · 支持好友排行榜', W / 2, H * 0.55 + ph + 30)
+      ctx.fillText('四大夜市摊位轮换 · 好友排行榜', W / 2, H * 0.55 + ph + 30)
       return
     }
 
@@ -1036,16 +1140,16 @@ export function createGame (deps) {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.save()
-    ctx.shadowColor = 'rgba(120,70,30,0.25)'
+    ctx.shadowColor = 'rgba(0,0,0,0.25)'
     ctx.shadowOffsetY = 3
-    ctx.fillStyle = '#6b4e35'
-    ctx.font = 'bold 27px sans-serif'
+    ctx.fillStyle = theme.ink
+    ctx.font = 'bold 26px sans-serif'
     ctx.fillText('🏮 ' + TITLE + ' 🏮', W / 2, 40)
     ctx.restore()
     const left = queue.length + fish.filter(f => f.state !== 'gone').length + slots.filter(s => s.state !== 'pop').length
-    ctx.fillStyle = '#a08a70'
+    ctx.fillStyle = theme.sub
     ctx.font = '14px sans-serif'
-    ctx.fillText('第 ' + level + ' 关 · 还剩 ' + left + ' / ' + TOTAL + ' 只', W / 2, 68)
+    ctx.fillText(theme.name + ' · 第 ' + level + ' 关 · 还剩 ' + left + ' / ' + TOTAL, W / 2, 68)
 
     // 左侧：分享 / 排行 / 静音
     ;[[shareRect, '📣'], [rankRect, '🏆'], [muteRect, muted ? '🔇' : '🔊']].forEach(([r, icon]) => {
@@ -1358,7 +1462,7 @@ export function createGame (deps) {
         ctx.font = '14px sans-serif'
         ctx.fillText('用时 ' + winTime + ' 秒 · 最高 ' + Math.max(1, maxCombo) + ' 连消', W / 2, y + 82)
         ctx.font = '12.5px sans-serif'
-        ctx.fillText('下一关：' + levelConfig(level + 1).kinds.length + ' 种小家伙，潜得更勤', W / 2, y + 106)
+        ctx.fillText('下一站 · ' + themeFor(level + 1).name + '：' + levelConfig(level + 1).kinds.length + ' 种小家伙', W / 2, y + 106)
       }
       const bw = 150; const bh = 48
       restartRect = { x: (W - bw) / 2, y: y + h - 72, w: bw, h: bh }
@@ -1407,6 +1511,36 @@ export function createGame (deps) {
     last = now
     bubs.forEach(b => { b.t += dt })
     bubs = bubs.filter(b => b.t < 1)
+    // 主题动效
+    if (theme.fx === 'petals') {
+      if (fxParts.length < 14 && Math.random() < dt * 3) {
+        fxParts.push({ x: Math.random() * W, y: -10, vy: 26 + Math.random() * 30, ph: Math.random() * 6, rot: Math.random() * 6 })
+      }
+      fxParts.forEach(p => {
+        p.y += p.vy * dt
+        p.x += Math.sin(time * 1.5 + p.ph) * 20 * dt
+        p.rot += dt * 1.2
+      })
+      fxParts = fxParts.filter(p => p.y < H + 12)
+    } else if (theme.fx === 'fireworks') {
+      if (Math.random() < dt * 0.55) {
+        const cx2 = 40 + Math.random() * (W - 80)
+        const cy2 = 30 + Math.random() * Math.max(40, CY - R - 70)
+        const col = Math.random() < 0.5 ? 'rgba(255,210,110,%a)' : 'rgba(255,130,100,%a)'
+        for (let i = 0; i < 14; i++) {
+          const a2 = (i / 14) * Math.PI * 2
+          const sp = 55 + Math.random() * 55
+          fxParts.push({ x: cx2, y: cy2, vx: Math.cos(a2) * sp, vy: Math.sin(a2) * sp, t: 0, c: col })
+        }
+      }
+      fxParts.forEach(p => {
+        p.t += dt
+        p.x += p.vx * dt
+        p.y += p.vy * dt
+        p.vy += 55 * dt
+      })
+      fxParts = fxParts.filter(p => p.t < 1.1)
+    }
     if (adState) {
       adState.t += dt
       if (adState.t >= 3) {
@@ -1435,7 +1569,7 @@ export function createGame (deps) {
     render()
   }
 
-  spawn()
+  applyTheme(level)
   return {
     frame,
     onTap,

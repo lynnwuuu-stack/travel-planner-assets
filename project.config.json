@@ -1,5 +1,5 @@
 {
-  "description": "捞鱼趣：夜市捞金鱼三消小游戏（海洋版 16 种物件，纯 Canvas 2D）",
+  "description": "夜市抓金鱼：夜市摊位主题三消小游戏（4 大主题轮换，纯 Canvas 2D）",
   "packOptions": {
     "ignore": [
       { "type": "folder", "value": "src" },
@@ -19,6 +19,6 @@
   "compileType": "game",
   "libVersion": "3.5.5",
   "appid": "touristappid",
-  "projectname": "fishing-fun",
+  "projectname": "yeshi-zhuajinyu",
   "condition": {}
 }

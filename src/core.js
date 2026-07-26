@@ -7,6 +7,8 @@ import { KINDS, drawKawaiiFace } from './items.js'
 
 export function createGame (deps) {
   const { THREE, CANNON, canvas, W, H, DPR, makeCanvas, play, startBgm } = deps
+  // 真实 3D 模型覆盖表：{ 食材key: THREE.Group }，存在则替代代码拼的外观
+  const modelOverrides = deps.modelOverrides || {}
 
   const TITLE = '咕嘟火锅'
   const USE_KINDS = 6          // 本局食材种类
@@ -306,13 +308,18 @@ export function createGame (deps) {
     }
     pool.forEach((kind, i) => {
       const def = KINDS[kind]
-      const group = def.buildVisual(THREE)
+      const override = modelOverrides[def.key]
+      const group = override ? override.clone(true) : def.buildVisual(THREE)
       group.userData.isItem = true
       scene.add(group)
 
-      const sprite = new THREE.Sprite(faceMat)
-      sprite.raycast = function () {}
-      scene.add(sprite)
+      // 真模型自带五官，不再贴卡通脸
+      let sprite = null
+      if (!override) {
+        sprite = new THREE.Sprite(faceMat)
+        sprite.raycast = function () {}
+        scene.add(sprite)
+      }
 
       const body = new CANNON.Body({
         mass: def.mass,
@@ -337,7 +344,7 @@ export function createGame (deps) {
   function resetGame () {
     items.forEach(it => {
       scene.remove(it.group)
-      scene.remove(it.sprite)
+      if (it.sprite) scene.remove(it.sprite)
       if (it.body) world.removeBody(it.body)
     })
     slots.forEach(s => hudScene.remove(s.sprite))
@@ -481,11 +488,11 @@ export function createGame (deps) {
         if (k >= 1) {
           it.state = 'gone'
           scene.remove(it.group)
-          scene.remove(it.sprite)
+          if (it.sprite) scene.remove(it.sprite)
           addToSlots(it.kind)
         }
       }
-      if (it.state === 'pile' || it.state === 'fly') {
+      if (it.sprite && (it.state === 'pile' || it.state === 'fly')) {
         const def = KINDS[it.kind]
         camDir.subVectors(camera.position, it.group.position).normalize()
         it.sprite.position.copy(it.group.position).addScaledVector(camDir, def.boundR * 1.02)

@@ -851,7 +851,7 @@ export function drawPuffer (g, S, sway, inflated) {
     }
     lobe(-1); lobe(1)
     ell(g, 144 * u, 128 * u, 54 * u, 44 * u)
-    g.fillStyle = vol(g, 130 * u, 114 * u, 58 * u, '#ffe9a0', '#f0bb44', '#c08a1e')
+    g.fillStyle = vol(g, 130 * u, 114 * u, 58 * u, '#ffe27a', '#f5ae2a', '#b57708')
     g.fill()
     g.strokeStyle = 'rgba(150,105,25,0.5)'
     g.lineWidth = 3 * u
@@ -867,16 +867,24 @@ export function drawPuffer (g, S, sway, inflated) {
       g.beginPath(); g.arc(x * u, y * u, r * u, 0, Math.PI * 2); g.fill()
     })
     g.restore()
-    // 短刺
-    g.strokeStyle = 'rgba(150,105,25,0.55)'
-    g.lineWidth = 2.5 * u
-    for (let i = 0; i < 9; i++) {
-      const a = -2.6 + i * 0.35
-      const px = 144 * u + Math.cos(a) * 52 * u
-      const py = 128 * u + Math.sin(a) * 42 * u
+    // 短刺（实心小三角，玩具感）
+    g.fillStyle = '#d89a22'
+    g.strokeStyle = 'rgba(150,105,25,0.6)'
+    g.lineWidth = 2 * u
+    for (let i = 0; i < 10; i++) {
+      const a = -2.7 + i * 0.34
+      const bx = 144 * u + Math.cos(a) * 51 * u
+      const by = 128 * u + Math.sin(a) * 41 * u
+      const tx = 144 * u + Math.cos(a) * 65 * u
+      const ty = 128 * u + Math.sin(a) * 55 * u
+      const px2 = Math.cos(a + Math.PI / 2) * 5 * u
+      const py2 = Math.sin(a + Math.PI / 2) * 5 * u
       g.beginPath()
-      g.moveTo(px, py)
-      g.lineTo(px + Math.cos(a) * 7 * u, py + Math.sin(a) * 7 * u)
+      g.moveTo(bx - px2, by - py2)
+      g.lineTo(tx, ty)
+      g.lineTo(bx + px2, by + py2)
+      g.closePath()
+      g.fill()
       g.stroke()
     }
     reye(g, 180 * u, 110 * u, 8.5 * u)
@@ -925,112 +933,154 @@ export function drawPuffer (g, S, sway, inflated) {
 // ---------- 🌊 小海马（竖直姿态） ----------
 export function drawSeahorse (g, S, sway) {
   const u = S / 256
-  const sw = sway * 8 * u
-  // 背鳍（振动）
-  g.fillStyle = 'rgba(255,200,110,0.65)'
+  const sw = sway * 6 * u
+  const OUT = 'rgba(165,105,25,0.6)'
+  // 背鳍（扇形振动）
+  g.fillStyle = 'rgba(255,205,110,0.85)'
   g.beginPath()
-  g.moveTo(108 * u, 108 * u)
-  g.quadraticCurveTo((88 - sw / u) * u, 128 * u, 106 * u, 152 * u)
-  g.quadraticCurveTo(98 * u, 128 * u, 108 * u, 108 * u)
+  g.moveTo(126 * u, 104 * u)
+  g.quadraticCurveTo((94 - sw / u) * u, 128 * u, 124 * u, 158 * u)
+  g.quadraticCurveTo(112 * u, 130 * u, 126 * u, 104 * u)
   g.closePath()
   g.fill()
-  g.strokeStyle = 'rgba(190,130,40,0.35)'
-  g.lineWidth = 1.6 * u
+  g.strokeStyle = 'rgba(190,130,40,0.4)'
+  g.lineWidth = 2 * u
   g.stroke()
-  // 身体 S 形（头右上，尾下卷）
-  g.fillStyle = vol(g, 130 * u, 100 * u, 80 * u, '#ffd98c', '#f0a83c', '#c07c1a')
+  // 卷尾（三段渐细圆头弧线：先描边层再本色层）
+  const tail = [
+    [[150, 170], [162, 196], [140, 206]],
+    [[140, 206], [116, 210], [112, 190]],
+    [[112, 190], [112, 176], [128, 178]]
+  ]
+  ;[[OUT, 6], ['#e89c30', 0]].forEach(([col, pad], pass) => {
+    g.lineCap = 'round'
+    tail.forEach(([p0, p1, p2], i) => {
+      g.strokeStyle = pass ? (i === 2 ? '#f4b654' : '#e89c30') : OUT
+      g.lineWidth = ([17, 11, 7][i] + pad) * u
+      g.beginPath()
+      g.moveTo(p0[0] * u, p0[1] * u)
+      g.quadraticCurveTo(p1[0] * u, p1[1] * u + (i === 0 ? sw : 0), p2[0] * u, p2[1] * u)
+      g.stroke()
+    })
+  })
+  // 身体（大头圆肚 + 吻管，单一路径）
   g.beginPath()
-  g.moveTo(150 * u, 62 * u)                        // 头顶
-  g.quadraticCurveTo(186 * u, 66 * u, 184 * u, 88 * u)   // 吻部上缘
-  g.quadraticCurveTo(182 * u, 100 * u, 160 * u, 102 * u)
-  g.quadraticCurveTo(168 * u, 128 * u, 158 * u, 158 * u) // 肚
-  g.quadraticCurveTo(150 * u, 186 * u, 132 * u, 196 * u) // 尾干
-  g.quadraticCurveTo(112 * u, 204 * u, 112 * u, 188 * u)
-  g.quadraticCurveTo(112 * u, 176 * u, 126 * u, 176 * u) // 尾卷内钩
-  g.quadraticCurveTo(134 * u, 174 * u, 132 * u, 162 * u)
-  g.quadraticCurveTo(126 * u, 132 * u, 122 * u, 108 * u)
-  g.quadraticCurveTo(118 * u, 78 * u, 150 * u, 62 * u)
+  g.moveTo(138 * u, 54 * u)
+  g.quadraticCurveTo(170 * u, 48 * u, 178 * u, 68 * u)
+  g.quadraticCurveTo(206 * u, 66 * u, 208 * u, 77 * u)
+  g.quadraticCurveTo(208 * u, 88 * u, 178 * u, 88 * u)
+  g.quadraticCurveTo(176 * u, 100 * u, 166 * u, 108 * u)
+  g.quadraticCurveTo(182 * u, 134 * u, 172 * u, 160 * u)
+  g.quadraticCurveTo(166 * u, 174 * u, 150 * u, 174 * u)
+  g.quadraticCurveTo(132 * u, 172 * u, 128 * u, 146 * u)
+  g.quadraticCurveTo(124 * u, 112 * u, 126 * u, 88 * u)
+  g.quadraticCurveTo(128 * u, 60 * u, 138 * u, 54 * u)
   g.closePath()
+  g.fillStyle = vol(g, 150 * u, 92 * u, 76 * u, '#ffdf9a', '#f0a83c', '#bd7714')
   g.fill()
-  g.strokeStyle = 'rgba(170,110,30,0.55)'
+  g.strokeStyle = OUT
   g.lineWidth = 3 * u
   g.stroke()
-  // 体环纹
-  g.strokeStyle = 'rgba(170,110,30,0.35)'
-  g.lineWidth = 2 * u
-  for (let i = 0; i < 6; i++) {
-    const y = 108 + i * 15
+  // 腹甲环纹
+  g.strokeStyle = 'rgba(165,105,25,0.38)'
+  g.lineWidth = 2.2 * u
+  for (let i = 0; i < 5; i++) {
+    const y = 112 + i * 13
     g.beginPath()
-    g.moveTo((120 + i) * u, y * u)
-    g.quadraticCurveTo(142 * u, (y + 4) * u, (162 - i * 2) * u, y * u)
+    g.moveTo((132 + i * 1.5) * u, y * u)
+    g.quadraticCurveTo(154 * u, (y + 5) * u, (172 - i * 1.5) * u, y * u)
     g.stroke()
   }
-  // 冠 + 吻
-  g.strokeStyle = 'rgba(170,110,30,0.6)'
-  g.lineWidth = 3 * u
-  g.beginPath(); g.moveTo(146 * u, 60 * u); g.lineTo(140 * u, 48 * u); g.stroke()
-  g.beginPath(); g.moveTo(156 * u, 60 * u); g.lineTo(158 * u, 47 * u); g.stroke()
-  // 眼
-  reye(g, 158 * u, 82 * u, 7 * u)
-  cheek(g, 172 * u, 92 * u, 5 * u)
-  glint(g, 138 * u, 84 * u, 14 * u, 22 * u, 0.15, 0.4)
+  // 头冠（三根小刺）
+  g.strokeStyle = OUT
+  g.lineWidth = 3.5 * u
+  g.lineCap = 'round'
+  ;[[136, 52, 128, 40], [146, 48, 144, 36], [156, 50, 160, 40]].forEach(([x1, y1, x2, y2]) => {
+    g.beginPath(); g.moveTo(x1 * u, y1 * u); g.lineTo(x2 * u, y2 * u); g.stroke()
+  })
+  // 大眼 + 腮红 + 吻端
+  reye(g, 160 * u, 76 * u, 9 * u)
+  cheek(g, 174 * u, 96 * u, 6 * u)
+  g.fillStyle = 'rgba(120,70,15,0.55)'
+  g.beginPath(); g.arc(202 * u, 82 * u, 2.5 * u, 0, Math.PI * 2); g.fill()
+  glint(g, 142 * u, 66 * u, 16 * u, 8 * u, -0.25, 0.5)
+  glint(g, 146 * u, 130 * u, 12 * u, 20 * u, 0.1, 0.3)
 }
 
-// ---------- 🐚 粉贝壳（sway: -1闭 0半开 1全开含珍珠） ----------
+// ---------- 🐚 粉贝壳（扇贝：铰合在左，波齿扇面向右；sway>0.6 露珍珠） ----------
 export function drawShell (g, S, sway) {
   const u = S / 256
   const openK = (sway + 1) / 2   // 0..1
-  const gap = openK * 20 * u
-  // 下壳
-  const half = (flip, lift) => {
-    g.save()
-    g.translate(128 * u, 150 * u)
-    g.scale(1, flip)
-    g.translate(0, -lift)
-    g.fillStyle = vol(g, -14 * u, -50 * u, 80 * u, '#ffd9e2', '#f5a8bc', '#cc7690')
+  const hx = 74; const hy = 128
+  const RR = 96
+  const a0 = -0.6; const a1 = 0.6
+  const N = 7
+  const fan = () => {
     g.beginPath()
-    g.moveTo(-58 * u, 0)
-    g.quadraticCurveTo(-62 * u, -58 * u, 0, -74 * u)
-    g.quadraticCurveTo(62 * u, -58 * u, 58 * u, 0)
+    g.moveTo(hx * u, hy * u)
+    g.lineTo((hx + Math.cos(a0) * RR) * u, (hy + Math.sin(a0) * RR) * u)
+    for (let i = 0; i < N; i++) {
+      const am = a0 + (a1 - a0) * (i + 0.5) / N
+      const ae = a0 + (a1 - a0) * (i + 1) / N
+      g.quadraticCurveTo(
+        (hx + Math.cos(am) * (RR + 12)) * u, (hy + Math.sin(am) * (RR + 12)) * u,
+        (hx + Math.cos(ae) * RR) * u, (hy + Math.sin(ae) * RR) * u)
+    }
     g.closePath()
-    g.fill()
-    g.strokeStyle = 'rgba(160,85,110,0.5)'
-    g.lineWidth = 3 * u
-    g.stroke()
-    // 放射棱
-    g.strokeStyle = 'rgba(160,85,110,0.35)'
-    g.lineWidth = 2.2 * u
-    for (let i = -3; i <= 3; i++) {
-      g.beginPath()
-      g.moveTo(i * 6 * u, -4 * u)
-      g.quadraticCurveTo(i * 12 * u, -34 * u, i * 15 * u, -62 * u)
-      g.stroke()
-    }
-    // 边缘波齿高光
-    g.strokeStyle = 'rgba(255,235,242,0.7)'
-    g.lineWidth = 2.5 * u
+  }
+  fan()
+  g.fillStyle = vol(g, 118 * u, 106 * u, 88 * u, '#ffe4ec', '#f5a8bc', '#c86e88')
+  g.fill()
+  g.strokeStyle = 'rgba(150,75,100,0.55)'
+  g.lineWidth = 3 * u
+  g.stroke()
+  // 放射棱（到波齿谷）
+  g.strokeStyle = 'rgba(150,75,100,0.4)'
+  g.lineWidth = 2.5 * u
+  for (let i = 1; i < N; i++) {
+    const a = a0 + (a1 - a0) * i / N
     g.beginPath()
-    g.moveTo(-52 * u, -8 * u)
-    g.quadraticCurveTo(-56 * u, -52 * u, 0, -66 * u)
+    g.moveTo((hx + Math.cos(a) * 16) * u, (hy + Math.sin(a) * 16) * u)
+    g.lineTo((hx + Math.cos(a) * (RR - 2)) * u, (hy + Math.sin(a) * (RR - 2)) * u)
     g.stroke()
-    g.restore()
   }
-  half(1, 0)          // 下壳
-  // 开口内里 + 珍珠
-  if (openK > 0.15) {
-    g.fillStyle = '#fff4e8'
-    ell(g, 128 * u, (128 - gap / u / 2) * u, 46 * u, gap * 0.55 + 6 * u)
+  // 棱脊高光
+  g.strokeStyle = 'rgba(255,242,247,0.65)'
+  g.lineWidth = 2.2 * u
+  for (let i = 0; i < N; i++) {
+    const a = a0 + (a1 - a0) * (i + 0.5) / N
+    g.beginPath()
+    g.moveTo((hx + Math.cos(a) * 24) * u, (hy + Math.sin(a) * 24) * u)
+    g.lineTo((hx + Math.cos(a) * (RR + 2)) * u, (hy + Math.sin(a) * (RR + 2)) * u)
+    g.stroke()
+  }
+  // 生长弧线
+  g.strokeStyle = 'rgba(150,75,100,0.22)'
+  g.lineWidth = 2 * u
+  ;[0.42, 0.66, 0.86].forEach(k => {
+    g.beginPath()
+    g.arc(hx * u, hy * u, RR * k * u, a0 + 0.08, a1 - 0.08)
+    g.stroke()
+  })
+  // 珍珠（全开时在扇心）
+  if (openK > 0.6) {
+    const px = (hx + 40) * u; const py = hy * u
+    g.beginPath(); g.arc(px, py, 12 * u, 0, Math.PI * 2)
+    g.fillStyle = vol(g, px - 3 * u, py - 4 * u, 13 * u, '#ffffff', '#f0e8f5', '#c0b0c8')
     g.fill()
-    if (openK > 0.6) {
-      const px = 128 * u, py = (126 - gap / u / 2) * u
-      g.beginPath(); g.arc(px, py, 11 * u, 0, Math.PI * 2)
-      g.fillStyle = vol(g, px - 3 * u, py - 4 * u, 12 * u, '#ffffff', '#f0e8f5', '#c8b8cc')
-      g.fill()
-      glint(g, px - 3 * u, py - 4 * u, 4 * u, 3 * u, 0, 0.9)
-    }
+    g.strokeStyle = 'rgba(150,75,100,0.35)'
+    g.lineWidth = 2 * u
+    g.stroke()
+    glint(g, px - 3 * u, py - 4 * u, 4.5 * u, 3.5 * u, 0, 0.9)
   }
-  half(-1, gap)       // 上壳（抬起）
-  glint(g, 100 * u, 86 * u, 22 * u, 9 * u, -0.4, 0.45)
+  // 铰合部圆钮
+  g.beginPath(); g.arc(hx * u, hy * u, 14 * u, 0, Math.PI * 2)
+  g.fillStyle = vol(g, (hx - 4) * u, (hy - 4) * u, 15 * u, '#ffd0dc', '#e893ab', '#b0587a')
+  g.fill()
+  g.strokeStyle = 'rgba(150,75,100,0.55)'
+  g.lineWidth = 3 * u
+  g.stroke()
+  glint(g, 116 * u, 96 * u, 26 * u, 11 * u, -0.35, 0.5)
 }
 
 // ---------- ⭐ 小海星 ----------
@@ -1230,5 +1280,555 @@ export const CREATURES = [
   { key: 'bluefish',  name: '小蓝鱼', draw: drawBluefish,  count: 12, r: 19, speed: 20, spin: 0.95, tint: '#e6f2fa', line: '#6a92b8', school: true },
   { key: 'jelly',     name: '小水母', draw: drawJellyfish, count: 12, r: 24, speed: 7, spin: 0.3, tint: '#fbe4f2', line: '#b06898', upright: true },
   // —— 彩蛋 ×3 ——
-  { key: 'goldenkoi', name: '黄金锦鲤', draw: drawGoldenKoi, count: 3, r: 31, speed: 16, spin: 0.6, tint: '#fff6d4', line: '#cf9a1c', rare: true }
+  { key: 'goldenkoi', name: '黄金锦鲤', draw: drawGoldenKoi, count: 3, r: 31, speed: 16, spin: 0.6, tint: '#fff6d4', line: '#cf9a1c', rare: true },
+  // —— v19 新增 8 种（追加在末尾，保持既有图鉴位索引不变） ——
+  { key: 'dolphin',   name: '小海豚', draw: drawDolphin,   count: 6, r: 37, speed: 10, spin: 0.4, tint: '#e2f2f8', line: '#57859e' },
+  { key: 'ray',       name: '小魟鱼', draw: drawRay,       count: 6, r: 36, speed: 7,  spin: 0.35, tint: '#e0edf4', line: '#4a7590' },
+  { key: 'duck',      name: '橡皮鸭', draw: drawDuck,      count: 9, r: 30, speed: 8,  spin: 0.4, tint: '#fff6cc', line: '#d8a020', floaty: true },
+  { key: 'angelfish', name: '小神仙鱼', draw: drawAngelfish, count: 9, r: 29, speed: 11, spin: 0.5, tint: '#fdf4d8', line: '#b08a30' },
+  { key: 'lantern',   name: '灯笼鱼', draw: drawLantern,   count: 9, r: 28, speed: 9,  spin: 0.45, tint: '#e6def4', line: '#5a4a8c' },
+  { key: 'crayfish',  name: '小龙虾', draw: drawCrayfish,  count: 9, r: 29, speed: 11, spin: 0.6, tint: '#ffe0d4', line: '#b03018' },
+  { key: 'urchin',    name: '小海胆', draw: drawUrchin,    count: 9, r: 24, speed: 2,  spin: 0.2, tint: '#ecdff8', line: '#6a3a9c', stationary: true, twirl: true },
+  { key: 'seaslug',   name: '小海兔', draw: drawSeaslug,   count: 12, r: 21, speed: 5, spin: 0.35, tint: '#dff2f8', line: '#2f88ac' }
 ]
+
+// ---------- 🦆 橡皮鸭（夜市经典，永远浮在水面） ----------
+export function drawDuck (g, S, sway) {
+  const u = S / 256
+  const sw = sway * 6 * u
+  // 尾巴翘起
+  g.fillStyle = '#ffd94a'
+  g.beginPath()
+  g.moveTo(78 * u, 116 * u)
+  g.quadraticCurveTo((52 - sw / u) * u, 104 * u, 46 * u, 118 * u + sw)
+  g.quadraticCurveTo(58 * u, 130 * u, 80 * u, 138 * u)
+  g.closePath()
+  g.fill()
+  g.strokeStyle = 'rgba(150,105,20,0.55)'
+  g.lineWidth = 3 * u
+  g.stroke()
+  // 身体
+  ell(g, 120 * u, 128 * u, 56 * u, 44 * u)
+  g.fillStyle = vol(g, 108 * u, 114 * u, 52 * u, '#fff7c0', '#ffd94a', '#e8a820')
+  g.fill()
+  g.strokeStyle = 'rgba(150,105,20,0.55)'
+  g.lineWidth = 3 * u
+  g.stroke()
+  // 两侧小翅膀
+  ;[-1, 1].forEach(d => {
+    ell(g, 112 * u, (128 + d * 34) * u, 26 * u, 13 * u, d * 0.18)
+    g.fillStyle = '#f4c433'
+    g.fill()
+    g.strokeStyle = 'rgba(150,105,20,0.45)'
+    g.lineWidth = 2.5 * u
+    g.stroke()
+  })
+  // 头
+  g.beginPath(); g.arc(180 * u, 128 * u, 30 * u, 0, Math.PI * 2)
+  g.fillStyle = vol(g, 172 * u, 118 * u, 32 * u, '#fff9cc', '#ffdd55', '#eaa722')
+  g.fill()
+  g.strokeStyle = 'rgba(150,105,20,0.55)'
+  g.lineWidth = 3 * u
+  g.stroke()
+  // 橙嘴
+  g.fillStyle = vol(g, 210 * u, 122 * u, 14 * u, '#ffc070', '#ff9330', '#d86a10')
+  g.beginPath()
+  g.moveTo(204 * u, 117 * u)
+  g.quadraticCurveTo(226 * u, 118 * u, 226 * u, 128 * u)
+  g.quadraticCurveTo(226 * u, 138 * u, 204 * u, 139 * u)
+  g.closePath()
+  g.fill()
+  g.strokeStyle = 'rgba(160,80,10,0.6)'
+  g.lineWidth = 2.5 * u
+  g.stroke()
+  g.strokeStyle = 'rgba(160,80,10,0.5)'
+  g.lineWidth = 2 * u
+  g.beginPath(); g.arc(212 * u, 128 * u, 4.5 * u, -1.1, 1.1); g.stroke()
+  reye(g, 186 * u, 112 * u, 6.5 * u)
+  reye(g, 186 * u, 144 * u, 6.5 * u)
+  cheek(g, 198 * u, 118 * u, 6 * u)
+  cheek(g, 198 * u, 138 * u, 6 * u)
+  glint(g, 104 * u, 106 * u, 26 * u, 11 * u, -0.3, 0.5)
+  glint(g, 172 * u, 114 * u, 12 * u, 7 * u, -0.3, 0.55)
+}
+
+// ---------- 🐠 神仙鱼（侧视高身，飘带长鳍） ----------
+export function drawAngelfish (g, S, sway) {
+  const u = S / 256
+  const sw = sway * 10 * u
+  // 背鳍/臀鳍飘带
+  const streamer = (dir) => {
+    g.fillStyle = 'rgba(240,200,90,0.75)'
+    g.beginPath()
+    g.moveTo(150 * u, (128 - dir * 58) * u)
+    g.quadraticCurveTo((108 - sw / u) * u, (128 - dir * 96) * u - sw * dir, (86 - sw / u) * u, (128 - dir * 112) * u - sw * dir * 1.4)
+    g.quadraticCurveTo(118 * u, (128 - dir * 84) * u, 158 * u, (128 - dir * 48) * u)
+    g.closePath()
+    g.fill()
+    g.strokeStyle = 'rgba(150,105,30,0.4)'
+    g.lineWidth = 2 * u
+    g.stroke()
+  }
+  streamer(1)
+  streamer(-1)
+  // 尾鳍
+  g.fillStyle = 'rgba(240,200,90,0.8)'
+  g.beginPath()
+  g.moveTo(184 * u, 116 * u)
+  g.quadraticCurveTo((216 + sw / u) * u, 100 * u + sw, (224 + sw / u) * u, 128 * u + sw * 0.5)
+  g.quadraticCurveTo((216 + sw / u) * u, 156 * u + sw, 184 * u, 140 * u)
+  g.closePath()
+  g.fill()
+  g.strokeStyle = 'rgba(150,105,30,0.4)'
+  g.lineWidth = 2 * u
+  g.stroke()
+  // 高身菱形体
+  const body = () => {
+    g.beginPath()
+    g.moveTo(78 * u, 128 * u)
+    g.bezierCurveTo(92 * u, 78 * u, 128 * u, 62 * u, 150 * u, 70 * u)
+    g.bezierCurveTo(180 * u, 82 * u, 192 * u, 110 * u, 192 * u, 128 * u)
+    g.bezierCurveTo(192 * u, 146 * u, 180 * u, 174 * u, 150 * u, 186 * u)
+    g.bezierCurveTo(128 * u, 194 * u, 92 * u, 178 * u, 78 * u, 128 * u)
+    g.closePath()
+  }
+  body()
+  g.fillStyle = vol(g, 130 * u, 108 * u, 68 * u, '#fdf6e0', '#f0d060', '#c89428')
+  g.fill()
+  g.strokeStyle = 'rgba(130,95,35,0.55)'
+  g.lineWidth = 3 * u
+  g.stroke()
+  // 三条深色纵纹
+  g.save()
+  body()
+  g.clip()
+  g.fillStyle = 'rgba(52,50,64,0.82)'
+  ;[112, 144, 174].forEach((bx, i) => {
+    g.beginPath()
+    g.moveTo((bx - 8) * u, 58 * u)
+    g.quadraticCurveTo((bx - 2) * u, 128 * u, (bx - 8) * u, 198 * u)
+    g.lineTo((bx + 8) * u, 198 * u)
+    g.quadraticCurveTo((bx + 14) * u, 128 * u, (bx + 8) * u, 58 * u)
+    g.closePath()
+    g.fill()
+  })
+  g.fillStyle = 'rgba(120,85,30,0.18)'
+  ell(g, 138 * u, 168 * u, 56 * u, 16 * u)
+  g.fill()
+  g.restore()
+  // 腹鳍细丝
+  g.strokeStyle = 'rgba(240,200,90,0.85)'
+  g.lineWidth = 3.5 * u
+  g.lineCap = 'round'
+  g.beginPath()
+  g.moveTo(112 * u, 158 * u)
+  g.quadraticCurveTo(96 * u, 192 * u + sw, 84 * u, 210 * u + sw * 1.3)
+  g.stroke()
+  reye(g, 100 * u, 110 * u, 8 * u)
+  g.strokeStyle = 'rgba(130,95,35,0.6)'
+  g.lineWidth = 2.5 * u
+  g.beginPath(); g.arc(84 * u, 134 * u, 5 * u, -0.5, 0.9); g.stroke()
+  glint(g, 128 * u, 90 * u, 26 * u, 10 * u, -0.2, 0.5)
+}
+
+// ---------- 🛸 小魟鱼（俯视菱形翼） ----------
+export function drawRay (g, S, sway) {
+  const u = S / 256
+  const sw = sway * 12 * u
+  // 尾巴
+  g.strokeStyle = '#6a90a8'
+  g.lineWidth = 6 * u
+  g.lineCap = 'round'
+  g.beginPath()
+  g.moveTo(84 * u, 128 * u)
+  g.quadraticCurveTo(52 * u, 128 * u + sw, 26 * u, 124 * u + sw * 1.6)
+  g.stroke()
+  g.strokeStyle = 'rgba(60,90,115,0.6)'
+  g.lineWidth = 2 * u
+  g.stroke()
+  // 菱形大翼
+  const wing = () => {
+    g.beginPath()
+    g.moveTo(198 * u, 128 * u)
+    g.quadraticCurveTo(170 * u, 66 * u - sw, 116 * u, 58 * u - sw)
+    g.quadraticCurveTo(94 * u, 96 * u, 84 * u, 128 * u)
+    g.quadraticCurveTo(94 * u, 160 * u, 116 * u, 198 * u + sw)
+    g.quadraticCurveTo(170 * u, 190 * u + sw, 198 * u, 128 * u)
+    g.closePath()
+  }
+  wing()
+  g.fillStyle = vol(g, 130 * u, 104 * u, 72 * u, '#cfe4ee', '#7fa8c0', '#48708e')
+  g.fill()
+  g.strokeStyle = 'rgba(50,80,105,0.55)'
+  g.lineWidth = 3 * u
+  g.stroke()
+  // 背部斑点
+  g.save()
+  wing()
+  g.clip()
+  g.fillStyle = 'rgba(255,255,255,0.35)'
+  ;[[132, 96, 6], [156, 118, 5], [118, 130, 7], [140, 152, 5.5], [166, 142, 4.5]].forEach(([px, py, pr]) => {
+    g.beginPath(); g.arc(px * u, py * u, pr * u, 0, Math.PI * 2); g.fill()
+  })
+  g.fillStyle = 'rgba(40,70,95,0.22)'
+  ell(g, 128 * u, 164 * u, 56 * u, 18 * u)
+  g.fill()
+  g.restore()
+  // 眼睛（背面小凸起）
+  reye(g, 172 * u, 110 * u, 6 * u)
+  reye(g, 172 * u, 146 * u, 6 * u)
+  cheek(g, 184 * u, 120 * u, 5 * u)
+  cheek(g, 184 * u, 136 * u, 5 * u)
+  g.strokeStyle = 'rgba(50,80,105,0.55)'
+  g.lineWidth = 2.5 * u
+  g.beginPath(); g.arc(186 * u, 128 * u, 6 * u, -0.9, 0.9); g.stroke()
+  glint(g, 128 * u, 92 * u, 30 * u, 12 * u, -0.25, 0.5)
+}
+
+// ---------- 🏮 灯笼鱼（自带小灯，夜市限定） ----------
+export function drawLantern (g, S, sway) {
+  const u = S / 256
+  const sw = sway * 8 * u
+  // 灯的光晕
+  const bx = 178 * u; const by = (66 + sway * 5) * u
+  const halo = g.createRadialGradient(bx, by, 2 * u, bx, by, 34 * u)
+  halo.addColorStop(0, 'rgba(255,235,150,0.9)')
+  halo.addColorStop(0.4, 'rgba(255,225,120,0.35)')
+  halo.addColorStop(1, 'rgba(255,225,120,0)')
+  g.fillStyle = halo
+  g.beginPath(); g.arc(bx, by, 34 * u, 0, Math.PI * 2); g.fill()
+  // 尾鳍
+  g.fillStyle = 'rgba(150,130,220,0.75)'
+  g.beginPath()
+  g.moveTo(100 * u, 116 * u)
+  g.quadraticCurveTo((68 - sw / u) * u, 100 * u + sw, (58 - sw / u) * u, 128 * u + sw * 0.6)
+  g.quadraticCurveTo((68 - sw / u) * u, 158 * u + sw, 100 * u, 142 * u)
+  g.closePath()
+  g.fill()
+  g.strokeStyle = 'rgba(80,60,140,0.45)'
+  g.lineWidth = 2 * u
+  g.stroke()
+  // 圆滚滚身体
+  g.beginPath(); g.arc(140 * u, 132 * u, 46 * u, 0, Math.PI * 2)
+  g.fillStyle = vol(g, 128 * u, 118 * u, 50 * u, '#8a78bc', '#584898', '#2e2260')
+  g.fill()
+  g.strokeStyle = 'rgba(40,30,80,0.6)'
+  g.lineWidth = 3 * u
+  g.stroke()
+  // 肚皮浅色
+  g.save()
+  g.beginPath(); g.arc(140 * u, 132 * u, 46 * u, 0, Math.PI * 2); g.clip()
+  g.fillStyle = 'rgba(220,205,245,0.5)'
+  ell(g, 148 * u, 158 * u, 36 * u, 16 * u)
+  g.fill()
+  // 发光小点
+  g.fillStyle = 'rgba(200,225,255,0.6)'
+  ;[[116, 116, 2.5], [128, 100, 2], [150, 108, 2.5], [162, 124, 2]].forEach(([px, py, pr]) => {
+    g.beginPath(); g.arc(px * u, py * u, pr * u, 0, Math.PI * 2); g.fill()
+  })
+  g.restore()
+  // 灯杆 + 灯泡
+  g.strokeStyle = '#584898'
+  g.lineWidth = 4.5 * u
+  g.lineCap = 'round'
+  g.beginPath()
+  g.moveTo(152 * u, 92 * u)
+  g.quadraticCurveTo(166 * u, 72 * u, bx, by + 8 * u)
+  g.stroke()
+  g.fillStyle = '#fff2b8'
+  g.beginPath(); g.arc(bx, by, 9 * u, 0, Math.PI * 2); g.fill()
+  g.strokeStyle = 'rgba(200,160,60,0.7)'
+  g.lineWidth = 2 * u
+  g.stroke()
+  glint(g, bx - 3 * u, by - 3 * u, 3.5 * u, 3 * u, 0, 0.9)
+  // 大眼 + 笑
+  reye(g, 164 * u, 122 * u, 11 * u)
+  g.strokeStyle = 'rgba(240,230,255,0.8)'
+  g.lineWidth = 3 * u
+  g.beginPath(); g.arc(172 * u, 146 * u, 8 * u, 0.3, Math.PI - 0.6); g.stroke()
+  cheek(g, 150 * u, 150 * u, 7 * u)
+  glint(g, 122 * u, 108 * u, 18 * u, 9 * u, -0.3, 0.4)
+}
+
+// ---------- 🐬 小海豚（俯视流线型） ----------
+export function drawDolphin (g, S, sway) {
+  const u = S / 256
+  const sw = sway * 12 * u
+  // 尾鳍双叶
+  ;[-1, 1].forEach(d => {
+    g.fillStyle = '#7fa8c4'
+    g.beginPath()
+    g.moveTo(74 * u, 128 * u)
+    g.quadraticCurveTo((48 - sw / u * d) * u, (128 + d * 10) * u + sw, (38 - sw / u * d) * u, (128 + d * 34) * u + sw * d)
+    g.quadraticCurveTo(58 * u, (128 + d * 20) * u, 76 * u, (128 + d * 8) * u)
+    g.closePath()
+    g.fill()
+    g.strokeStyle = 'rgba(55,85,110,0.5)'
+    g.lineWidth = 2.5 * u
+    g.stroke()
+  })
+  // 侧鳍
+  ;[-1, 1].forEach(d => {
+    g.fillStyle = 'rgba(130,165,190,0.85)'
+    g.beginPath()
+    g.moveTo(150 * u, (128 + d * 26) * u)
+    g.quadraticCurveTo(140 * u, (128 + d * 52) * u + sw * d * 0.4, 118 * u, (128 + d * 58) * u + sw * d * 0.5)
+    g.quadraticCurveTo(132 * u, (128 + d * 34) * u, 152 * u, (128 + d * 20) * u)
+    g.closePath()
+    g.fill()
+    g.strokeStyle = 'rgba(55,85,110,0.45)'
+    g.lineWidth = 2 * u
+    g.stroke()
+  })
+  // 流线身体
+  g.beginPath()
+  g.moveTo(214 * u, 128 * u)
+  g.bezierCurveTo(210 * u, 106 * u, 178 * u, 92 * u, 146 * u, 94 * u)
+  g.bezierCurveTo(108 * u, 98 * u, 82 * u, 112 * u, 72 * u, 128 * u)
+  g.bezierCurveTo(82 * u, 144 * u, 108 * u, 158 * u, 146 * u, 162 * u)
+  g.bezierCurveTo(178 * u, 164 * u, 210 * u, 150 * u, 214 * u, 128 * u)
+  g.closePath()
+  g.fillStyle = vol(g, 140 * u, 110 * u, 74 * u, '#d8ecf5', '#8fb8cc', '#527e98')
+  g.fill()
+  g.strokeStyle = 'rgba(50,78,100,0.55)'
+  g.lineWidth = 3 * u
+  g.stroke()
+  // 背脊浅色条
+  g.fillStyle = 'rgba(235,248,252,0.5)'
+  ell(g, 150 * u, 120 * u, 56 * u, 12 * u, -0.05)
+  g.fill()
+  // 背鳍（俯视小叶）
+  g.fillStyle = '#6894b0'
+  g.beginPath()
+  g.moveTo(142 * u, 122 * u)
+  g.quadraticCurveTo(118 * u, 118 * u, 108 * u, 128 * u)
+  g.quadraticCurveTo(118 * u, 138 * u, 142 * u, 134 * u)
+  g.closePath()
+  g.fill()
+  g.strokeStyle = 'rgba(50,78,100,0.5)'
+  g.lineWidth = 2.5 * u
+  g.stroke()
+  // 吻部
+  ell(g, 216 * u, 128 * u, 10 * u, 7 * u)
+  g.fillStyle = '#9fc2d4'
+  g.fill()
+  g.strokeStyle = 'rgba(50,78,100,0.55)'
+  g.lineWidth = 2.5 * u
+  g.stroke()
+  reye(g, 190 * u, 112 * u, 6.5 * u)
+  reye(g, 190 * u, 144 * u, 6.5 * u)
+  cheek(g, 202 * u, 120 * u, 5 * u)
+  cheek(g, 202 * u, 136 * u, 5 * u)
+  glint(g, 150 * u, 104 * u, 30 * u, 10 * u, -0.2, 0.55)
+}
+
+// ---------- 🦞 小龙虾（大钳子） ----------
+export function drawCrayfish (g, S, sway) {
+  const u = S / 256
+  const sw = sway * 5 * u
+  const OUT = 'rgba(130,35,10,0.6)'
+  // 触须
+  g.strokeStyle = 'rgba(200,70,40,0.55)'
+  g.lineWidth = 2.5 * u
+  g.lineCap = 'round'
+  ;[-1, 1].forEach(d => {
+    g.beginPath()
+    g.moveTo(168 * u, (128 + d * 8) * u)
+    g.quadraticCurveTo(210 * u, (128 + d * 26) * u + sw * d, 236 * u, (128 + d * 14) * u + sw * d * 1.5)
+    g.stroke()
+  })
+  // 尾节（弧带）
+  g.lineCap = 'round'
+  for (let i = 0; i < 4; i++) {
+    const x = (108 - i * 15) * u
+    g.strokeStyle = i % 2 ? '#d84020' : '#ef5530'
+    g.lineWidth = (22 - i * 3.5) * u
+    g.beginPath()
+    g.arc(x, 128 * u, (14 - i * 2) * u, -Math.PI / 2, Math.PI / 2)
+    g.stroke()
+  }
+  // 尾扇
+  g.fillStyle = '#ef6540'
+  ;[-1, 0, 1].forEach(d => {
+    ell(g, 48 * u, (128 + d * 12) * u, 14 * u, 6.5 * u, d * 0.35)
+    g.fill()
+  })
+  g.strokeStyle = OUT
+  g.lineWidth = 2 * u
+  ;[-1, 0, 1].forEach(d => {
+    ell(g, 48 * u, (128 + d * 12) * u, 14 * u, 6.5 * u, d * 0.35)
+    g.stroke()
+  })
+  // 步足
+  g.strokeStyle = '#c03a18'
+  g.lineWidth = 4.5 * u
+  ;[-1, 1].forEach(d => {
+    for (let i = 0; i < 3; i++) {
+      const x = (122 + i * 16) * u
+      g.beginPath()
+      g.moveTo(x, (128 + d * 20) * u)
+      g.quadraticCurveTo((x + 6 * u), (128 + d * 38) * u, (x - 4 * u) + sw * d, (128 + d * 48) * u)
+      g.stroke()
+    }
+  })
+  // 头胸甲
+  ell(g, 142 * u, 128 * u, 36 * u, 27 * u)
+  g.fillStyle = vol(g, 132 * u, 116 * u, 38 * u, '#ff9a70', '#e05028', '#8e1e08')
+  g.fill()
+  g.strokeStyle = OUT
+  g.lineWidth = 3 * u
+  g.stroke()
+  g.strokeStyle = 'rgba(130,35,10,0.35)'
+  g.lineWidth = 2 * u
+  g.beginPath(); g.moveTo(128 * u, 104 * u); g.lineTo(128 * u, 152 * u); g.stroke()
+  // 大钳子 ×2
+  ;[-1, 1].forEach(d => {
+    // 臂
+    g.strokeStyle = '#d84020'
+    g.lineWidth = 9 * u
+    g.beginPath()
+    g.moveTo(164 * u, (128 + d * 14) * u)
+    g.quadraticCurveTo(184 * u, (128 + d * 26) * u, 196 * u, (128 + d * 34) * u)
+    g.stroke()
+    // 钳
+    g.save()
+    g.translate(208 * u, (128 + d * 40) * u)
+    g.rotate(d * 0.35)
+    ell(g, 0, 0, 17 * u, 12 * u)
+    g.fillStyle = vol(g, -4 * u, -4 * u, 18 * u, '#ff9a70', '#e05028', '#8e1e08')
+    g.fill()
+    g.strokeStyle = OUT
+    g.lineWidth = 2.5 * u
+    g.stroke()
+    // 钳口
+    g.fillStyle = '#ffd9c8'
+    g.beginPath()
+    g.moveTo(10 * u, -d * 6 * u)
+    g.lineTo((20 + sway * 2) * u, -d * (12 + sway * 2) * u)
+    g.lineTo(16 * u, d * 2 * u)
+    g.closePath()
+    g.fill()
+    g.strokeStyle = OUT
+    g.lineWidth = 2 * u
+    g.stroke()
+    g.restore()
+  })
+  reye(g, 166 * u, 116 * u, 5.5 * u)
+  reye(g, 166 * u, 140 * u, 5.5 * u)
+  glint(g, 132 * u, 112 * u, 18 * u, 8 * u, -0.3, 0.45)
+}
+
+// ---------- 🟣 小海胆（紫刺球） ----------
+export function drawUrchin (g, S, sway) {
+  const u = S / 256
+  // 刺（两层）
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2 + (i % 3) * 0.05
+    const len = (40 + (i * 7) % 12) * u
+    const x1 = 128 * u + Math.cos(a) * 26 * u
+    const y1 = 128 * u + Math.sin(a) * 26 * u
+    const x2 = 128 * u + Math.cos(a) * len
+    const y2 = 128 * u + Math.sin(a) * len
+    g.strokeStyle = '#4a2a70'
+    g.lineWidth = 5 * u
+    g.lineCap = 'round'
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke()
+    g.strokeStyle = '#8a5ab8'
+    g.lineWidth = 2.2 * u
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke()
+  }
+  // 球体
+  g.beginPath(); g.arc(128 * u, 128 * u, 32 * u, 0, Math.PI * 2)
+  g.fillStyle = vol(g, 118 * u, 116 * u, 36 * u, '#b088d8', '#7a4aa8', '#3a1e60')
+  g.fill()
+  g.strokeStyle = 'rgba(45,20,75,0.6)'
+  g.lineWidth = 3 * u
+  g.stroke()
+  // 表面光点
+  g.fillStyle = 'rgba(230,210,255,0.55)'
+  ;[[116, 114, 3], [136, 108, 2.5], [146, 126, 2.5], [112, 136, 2.5], [132, 144, 2]].forEach(([px, py, pr]) => {
+    g.beginPath(); g.arc(px * u, py * u, pr * u, 0, Math.PI * 2); g.fill()
+  })
+  // 呆萌眼睛 + 小嘴
+  reye(g, 119 * u, 124 * u, 5 * u)
+  reye(g, 139 * u, 124 * u, 5 * u)
+  g.strokeStyle = 'rgba(240,225,255,0.75)'
+  g.lineWidth = 2.5 * u
+  g.beginPath(); g.arc(129 * u, 136 * u, 5 * u, 0.25, Math.PI - 0.25); g.stroke()
+  cheek(g, 110 * u, 132 * u, 5 * u)
+  cheek(g, 148 * u, 132 * u, 5 * u)
+  glint(g, 116 * u, 112 * u, 12 * u, 6 * u, -0.4, 0.5)
+}
+
+// ---------- 🐰 小海兔（彩虹海蛞蝓） ----------
+export function drawSeaslug (g, S, sway) {
+  const u = S / 256
+  const sw = sway * 6 * u
+  // 身体
+  const body = () => ell(g, 128 * u, 128 * u, 54 * u, 31 * u)
+  body()
+  g.fillStyle = vol(g, 114 * u, 114 * u, 52 * u, '#a8e4f4', '#4fb0d4', '#1f7898')
+  g.fill()
+  g.strokeStyle = 'rgba(25,90,115,0.55)'
+  g.lineWidth = 3 * u
+  g.stroke()
+  // 裙边（粉色波浪）
+  g.strokeStyle = '#ff9ac0'
+  g.lineWidth = 5 * u
+  g.lineCap = 'round'
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2
+    const rx = 54 * u
+    const ry = 31 * u
+    const px = 128 * u + Math.cos(a) * rx
+    const py = 128 * u + Math.sin(a) * ry
+    g.beginPath()
+    g.arc(px, py, 5.5 * u + Math.sin(a * 3 + sway) * 1.2 * u, a - 1.5, a + 1.5)
+    g.stroke()
+  }
+  // 背部黄色斑点
+  g.save()
+  body()
+  g.clip()
+  g.fillStyle = 'rgba(255,220,90,0.85)'
+  ;[[104, 116, 5], [128, 108, 6], [152, 118, 5], [116, 138, 4.5], [142, 140, 5]].forEach(([px, py, pr]) => {
+    g.beginPath(); g.arc(px * u, py * u, pr * u, 0, Math.PI * 2); g.fill()
+  })
+  g.fillStyle = 'rgba(20,80,105,0.2)'
+  ell(g, 128 * u, 150 * u, 48 * u, 12 * u)
+  g.fill()
+  g.restore()
+  // 头部触角（兔耳）
+  ;[-1, 1].forEach(d => {
+    g.save()
+    g.translate(168 * u, (128 + d * 14) * u)
+    g.rotate(d * (0.5 + sway * 0.06))
+    const grr = g.createLinearGradient(0, 0, 22 * u, 0)
+    grr.addColorStop(0, '#ffb057')
+    grr.addColorStop(1, '#f07818')
+    g.fillStyle = grr
+    g.beginPath()
+    g.moveTo(0, -5 * u)
+    g.quadraticCurveTo(20 * u, -8 * u, 26 * u, 0)
+    g.quadraticCurveTo(20 * u, 8 * u, 0, 5 * u)
+    g.closePath()
+    g.fill()
+    g.strokeStyle = 'rgba(170,80,15,0.55)'
+    g.lineWidth = 2 * u
+    g.stroke()
+    g.restore()
+  })
+  // 尾部鳃羽
+  g.strokeStyle = '#ffb057'
+  g.lineWidth = 3.5 * u
+  for (let i = -2; i <= 2; i++) {
+    g.beginPath()
+    g.moveTo(82 * u, 128 * u)
+    g.quadraticCurveTo((66 + Math.abs(i) * 2) * u, (128 + i * 10) * u + sw * 0.5, (58 + Math.abs(i) * 3) * u, (128 + i * 14) * u + sw)
+    g.stroke()
+  }
+  reye(g, 158 * u, 120 * u, 4.5 * u)
+  reye(g, 158 * u, 136 * u, 4.5 * u)
+  cheek(g, 168 * u, 128 * u, 5 * u)
+  glint(g, 112 * u, 112 * u, 24 * u, 10 * u, -0.3, 0.5)
+}

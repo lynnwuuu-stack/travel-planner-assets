@@ -24,7 +24,7 @@ export function createGame (deps) {
   const R = Math.max(70, Math.min(W * 0.46, CY - 96))
 
   // ---------- 关卡难度曲线 ----------
-  const KIND_ORDER = ['goldfish', 'clownfish', 'turtle', 'crab', 'bubblefish', 'frog', 'starfish', 'shrimp', 'octopus', 'puffer', 'seahorse', 'shell', 'bluefish', 'jelly', 'koi']
+  const KIND_ORDER = ['goldfish', 'clownfish', 'duck', 'turtle', 'crab', 'bubblefish', 'frog', 'starfish', 'shrimp', 'octopus', 'angelfish', 'puffer', 'seahorse', 'ray', 'shell', 'dolphin', 'bluefish', 'crayfish', 'jelly', 'lantern', 'koi', 'urchin', 'seaslug']
   function levelConfig (lv) {
     return {
       kinds: KIND_ORDER.slice(0, Math.min(KIND_ORDER.length, 7 + lv)),
@@ -133,16 +133,47 @@ export function createGame (deps) {
 
   // ---------- 预渲染小生物 ----------
   const SPR = 224
+  // 精灵后处理：厚描边 + 顶部光泽 + 底部收暗 = 抓大鹅式厚实玩具质感
+  function polishSprite (src) {
+    const c = makeCanvas(SPR, SPR)
+    const g = c.getContext('2d')
+    const sil = makeCanvas(SPR, SPR)
+    const sg = sil.getContext('2d')
+    sg.drawImage(src, 0, 0)
+    sg.globalCompositeOperation = 'source-in'
+    sg.fillStyle = '#3d2410'
+    sg.fillRect(0, 0, SPR, SPR)
+    const d = 4
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2
+      g.drawImage(sil, Math.cos(a) * d, Math.sin(a) * d)
+    }
+    g.drawImage(src, 0, 0)
+    g.globalCompositeOperation = 'source-atop'
+    const gl = g.createRadialGradient(SPR * 0.38, SPR * 0.28, SPR * 0.05, SPR * 0.44, SPR * 0.4, SPR * 0.58)
+    gl.addColorStop(0, 'rgba(255,255,255,0.30)')
+    gl.addColorStop(0.5, 'rgba(255,255,255,0.10)')
+    gl.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = gl
+    g.fillRect(0, 0, SPR, SPR)
+    const sh = g.createLinearGradient(0, SPR * 0.55, 0, SPR)
+    sh.addColorStop(0, 'rgba(55,25,60,0)')
+    sh.addColorStop(1, 'rgba(55,25,60,0.16)')
+    g.fillStyle = sh
+    g.fillRect(0, 0, SPR, SPR)
+    g.globalCompositeOperation = 'source-over'
+    return c
+  }
   const frames = CREATURES.map(def => {
     const fs = [-1, 0, 1].map(sway => {
       const c = makeCanvas(SPR, SPR)
       def.draw(c.getContext('2d'), SPR, sway)
-      return c
+      return polishSprite(c)
     })
     if (def.inflate) {
       const c = makeCanvas(SPR, SPR)
       def.draw(c.getContext('2d'), SPR, 0, true)
-      fs.push(c)
+      fs.push(polishSprite(c))
     }
     return fs
   })
@@ -652,7 +683,7 @@ export function createGame (deps) {
   function makeFish (kind, dropIn) {
     const a = Math.random() * Math.PI * 2
     const d = Math.sqrt(Math.random()) * (R - 44)
-    const surf = dropIn ? true : Math.random() > cfg.diveChance
+    const surf = dropIn || CREATURES[kind].floaty ? true : Math.random() > cfg.diveChance
     return {
       kind,
       x: CX + Math.cos(a) * d,
@@ -895,6 +926,106 @@ export function createGame (deps) {
         g.beginPath(); g.moveTo(lx, ty + 57); g.lineTo(lx, ty + 72); g.stroke()
       })
     }
+    // —— 主题叙事装饰层 ——
+    if (theme.key === 'classic') {
+      // 顶部条纹雨棚
+      const aw = 36
+      for (let x = 0, i = 0; x < W + aw; x += aw, i++) {
+        g.fillStyle = i % 2 ? '#ff8a70' : '#fff6e6'
+        g.beginPath()
+        g.moveTo(x, 0)
+        g.lineTo(x + aw, 0)
+        g.lineTo(x + aw, 26)
+        g.quadraticCurveTo(x + aw / 2, 40, x, 26)
+        g.closePath()
+        g.fill()
+        g.strokeStyle = 'rgba(150,80,50,0.3)'
+        g.lineWidth = 1.5
+        g.stroke()
+      }
+      // 悬垂串灯
+      g.strokeStyle = 'rgba(90,60,35,0.55)'
+      g.lineWidth = 2
+      g.beginPath()
+      g.moveTo(0, 48)
+      g.quadraticCurveTo(W / 2, 86, W, 44)
+      g.stroke()
+      for (let i = 1; i <= 6; i++) {
+        const t = i / 7
+        const lx = t * W
+        const ly = 48 + 34 * 4 * t * (1 - t) + 5
+        const glow = g.createRadialGradient(lx, ly, 1, lx, ly, 13)
+        glow.addColorStop(0, 'rgba(255,220,120,0.85)')
+        glow.addColorStop(1, 'rgba(255,220,120,0)')
+        g.fillStyle = glow
+        g.beginPath(); g.arc(lx, ly, 13, 0, Math.PI * 2); g.fill()
+        g.fillStyle = ['#ffd066', '#ff9a70', '#9fd08a'][i % 3]
+        g.beginPath(); g.arc(lx, ly, 4.5, 0, Math.PI * 2); g.fill()
+        g.strokeStyle = 'rgba(120,70,30,0.5)'
+        g.lineWidth = 1.2
+        g.stroke()
+      }
+    }
+    if (theme.key === 'starry') {
+      // 远处摊位剪影天际线（带暖窗）
+      const hs = [34, 52, 40, 62, 30, 48, 38]
+      let sx2 = -4
+      hs.forEach((hh, i) => {
+        const ww = W / hs.length + 8
+        g.fillStyle = 'rgba(20,22,42,0.9)'
+        g.fillRect(sx2, 118 - hh, ww - 5, hh)
+        g.fillStyle = 'rgba(255,200,110,0.8)'
+        g.fillRect(sx2 + ww * 0.28, 126 - hh, 6, 8)
+        if (i % 2) g.fillRect(sx2 + ww * 0.6, 138 - hh, 6, 8)
+        sx2 += ww
+      })
+    }
+    if (theme.key === 'sakura') {
+      // 左上樱花枝
+      g.strokeStyle = '#7a4a38'
+      g.lineCap = 'round'
+      g.lineWidth = 7
+      g.beginPath(); g.moveTo(-8, 20); g.quadraticCurveTo(70, 38, 150, 76); g.stroke()
+      g.lineWidth = 4
+      g.beginPath(); g.moveTo(62, 34); g.quadraticCurveTo(94, 26, 122, 32); g.stroke()
+      g.beginPath(); g.moveTo(106, 56); g.quadraticCurveTo(138, 54, 160, 64); g.stroke()
+      const flower = (fx, fy, fr) => {
+        g.fillStyle = '#ffc9d9'
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 - Math.PI / 2
+          g.save()
+          g.translate(fx + Math.cos(a) * fr * 0.55, fy + Math.sin(a) * fr * 0.55)
+          g.rotate(a)
+          g.scale(1, 0.62)
+          g.beginPath(); g.arc(0, 0, fr * 0.5, 0, Math.PI * 2)
+          g.restore()
+          g.fill()
+        }
+        g.fillStyle = '#ff9ab8'
+        g.beginPath(); g.arc(fx, fy, fr * 0.24, 0, Math.PI * 2); g.fill()
+      }
+      ;[[50, 28, 15], [96, 32, 11], [128, 38, 13], [84, 56, 10], [142, 64, 11], [162, 78, 9], [28, 42, 10]].forEach(f => flower(f[0], f[1], f[2]))
+    }
+    if (theme.key === 'guochao') {
+      // 四角如意云头角花
+      const cloud = (cx2, cy2, mx, my) => {
+        g.save()
+        g.translate(cx2, cy2)
+        g.scale(mx, my)
+        g.strokeStyle = 'rgba(232,176,64,0.75)'
+        g.lineWidth = 2.5
+        ;[16, 10.5, 5.5].forEach(rr => {
+          g.beginPath(); g.arc(0, 0, rr, 0, Math.PI / 2); g.stroke()
+        })
+        g.beginPath(); g.moveTo(16, 0); g.lineTo(30, 0); g.stroke()
+        g.beginPath(); g.moveTo(0, 16); g.lineTo(0, 30); g.stroke()
+        g.restore()
+      }
+      cloud(14, 96, 1, 1)
+      cloud(W - 14, 96, -1, 1)
+      cloud(14, H - 14, 1, -1)
+      cloud(W - 14, H - 14, -1, -1)
+    }
     // 盆底投影
     g.strokeStyle = 'rgba(60,40,25,0.15)'
     g.lineWidth = 14
@@ -905,6 +1036,15 @@ export function createGame (deps) {
     g.strokeStyle = theme.rim
     g.lineWidth = 8
     g.beginPath(); g.arc(CX, CY, R + 21, 0, Math.PI * 2); g.stroke()
+    // 盆沿点线装饰纹（青花感）
+    g.strokeStyle = 'rgba(255,255,255,0.6)'
+    g.lineWidth = 3
+    g.setLineDash([3, 9])
+    g.beginPath(); g.arc(CX, CY, R + 21, 0, Math.PI * 2); g.stroke()
+    g.setLineDash([])
+    g.strokeStyle = 'rgba(232,176,64,0.5)'
+    g.lineWidth = 1.5
+    g.beginPath(); g.arc(CX, CY, R + 14, 0, Math.PI * 2); g.stroke()
     g.strokeStyle = theme.outline
     g.lineWidth = 4
     g.beginPath(); g.arc(CX, CY, R + 26, 0, Math.PI * 2); g.stroke()
@@ -1123,7 +1263,7 @@ export function createGame (deps) {
         f.x = CX + Math.cos(a) * d
         f.y = CY + Math.sin(a) * d
         f.a = Math.random() * Math.PI * 2
-        f.surf = Math.random() > cfg.diveChance
+        f.surf = CREATURES[f.kind].floaty ? true : Math.random() > cfg.diveChance
         f.k = f.surf ? 1 : 0
         f.flipAt = time + 3 + Math.random() * 8
         f.state = 'drop'
@@ -1423,7 +1563,7 @@ export function createGame (deps) {
         }
       } else if (f.state === 'swim') {
         const def = CREATURES[f.kind]
-        if (time > f.flipAt) {
+        if (time > f.flipAt && !def.floaty) {
           f.surf = !f.surf
           f.flipAt = time + (f.surf ? cfg.surfBase + Math.random() * 4 : cfg.diveBase + Math.random() * 2.5)
           if (f.surf) ripples.push({ x: f.x, y: f.y, t: 0, big: false })
@@ -2447,7 +2587,7 @@ export function createGame (deps) {
     ctx.textBaseline = 'middle'
     ctx.fillStyle = 'rgba(80,55,30,0.55)'
     ctx.fillRect(0, 0, W, H)
-    const cols = 4
+    const cols = CREATURES.length > 16 ? 5 : 4
     const w = Math.min(W * 0.92, 344)
     const cell = (w - 36) / cols
     const rows = Math.ceil(CREATURES.length / cols)

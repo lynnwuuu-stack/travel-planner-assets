@@ -47,18 +47,26 @@ export function initAudio () {
     addNote(d, sr, 0.33, 0.35, N.C6, 0.4, 'tri')
     addNote(d, sr, 0.33, 0.35, N.E5, 0.18, 'sine')
   })
+  buffers.plop = makeBuf(0.18, (d, sr) => {
+    addNote(d, sr, 0, 0.13, 300, 0.45, 'sine', 85)
+    addNote(d, sr, 0.02, 0.08, 900, 0.12, 'sine', 300)
+  })
   buffers.lose = makeBuf(0.6, (d, sr) => {
     addNote(d, sr, 0, 0.2, N.E4, 0.35, 'tri')
     addNote(d, sr, 0.2, 0.32, N.C4, 0.35, 'tri', N.C4 * 0.92)
   })
   const step = 0.225
-  buffers.bgm = makeBuf(32 * step, (d, sr) => {
-    const mel = [N.C5, N.E5, N.G5, N.E5, N.A5, N.G5, N.E5, N.D5, N.C5, N.E5, N.G5, N.A5, N.G5, 0, N.E5, 0,
-      N.A5, N.C6, N.A5, N.G5, N.E5, N.G5, N.E5, N.D5, N.C5, N.D5, N.E5, N.D5, N.C5, 0, 0, 0]
+  buffers.bgm = makeBuf(64 * step, (d, sr) => {
+    const mel = [
+      N.C5, N.E5, N.G5, N.E5, N.A5, N.G5, N.E5, N.D5, N.C5, N.E5, N.G5, N.A5, N.G5, 0, N.E5, 0,
+      N.A5, N.C6, N.A5, N.G5, N.E5, N.G5, N.E5, N.D5, N.C5, N.D5, N.E5, N.D5, N.C5, 0, 0, 0,
+      N.G5, N.E5, N.D5, N.C5, N.D5, N.E5, N.G5, N.A5, N.G5, N.E5, N.D5, N.C5, N.D5, 0, N.E5, 0,
+      N.C5, N.D5, N.E5, N.G5, N.A5, N.C6, N.A5, N.G5, N.E5, N.D5, N.C5, N.D5, N.C5, 0, 0, 0
+    ]
     mel.forEach((f, i) => { if (f) addNote(d, sr, i * step, step * 1.05, f, 0.16, 'tri') })
-    const bass = [N.C3, N.C3, N.F3, N.C3, N.A3, N.F3, N.G3, N.C3]
+    const bass = [N.C3, N.C3, N.F3, N.C3, N.A3, N.F3, N.G3, N.C3, N.F3, N.F3, N.G3, N.G3, N.A3, N.F3, N.G3, N.C3]
     bass.forEach((f, i) => addNote(d, sr, i * 4 * step, 4 * step * 0.9, f, 0.14, 'sine'))
-    for (let i = 0; i < 32; i += 2) addNote(d, sr, (i + 1) * step, 0.03, 2200, 0.03, 'square')
+    for (let i = 0; i < 64; i += 2) addNote(d, sr, (i + 1) * step, 0.03, 2200, 0.03, 'square')
   })
 }
 export function play (n) {
@@ -85,4 +93,8 @@ export function toggleMute () {
   muted = !muted
   if (master) master.gain.value = muted ? 0 : 0.8
   return muted
+}
+export function setMute (m) {
+  muted = m
+  if (master) master.gain.value = muted ? 0 : 0.8
 }

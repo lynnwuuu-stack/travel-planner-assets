@@ -274,80 +274,171 @@ function drawKoiBase (g, S, sway, cfg) {
   glint(g, 158 * u, 100 * u, 28 * u, 9 * u, -0.12, 0.5)
 }
 
-// ---------- 🐟 小丑鱼 ----------
+// ---------- 🐟 小丑鱼（侧视经典造型，一眼认出的 Nemo 形） ----------
 export function drawClownfish (g, S, sway) {
   const u = S / 256
-  const sw = sway * 12 * u
-  // 圆尾（黑边橙尾）
-  g.fillStyle = 'rgba(255,140,60,0.95)'
+  const sw = sway * 10 * u
+  const dark = 'rgba(35,25,20,0.85)'
+  // 尾鳍（扇形，黑边）
+  g.fillStyle = '#ff8c3a'
   g.beginPath()
-  g.moveTo(100 * u, 114 * u)
-  g.quadraticCurveTo(58 * u, (110 + 0) * u + sw, 44 * u, 128 * u + sw)
-  g.quadraticCurveTo(58 * u, 146 * u + sw, 100 * u, 142 * u)
+  g.moveTo(92 * u, 128 * u)
+  g.quadraticCurveTo(58 * u, (100 + 0) * u + sw, 42 * u, (92 + 0) * u + sw * 1.3)
+  g.quadraticCurveTo(56 * u, 128 * u + sw * 0.4, 42 * u, 164 * u + sw * 1.2)
+  g.quadraticCurveTo(58 * u, 156 * u + sw, 92 * u, 128 * u)
   g.closePath()
   g.fill()
-  g.strokeStyle = 'rgba(40,30,25,0.8)'
+  g.strokeStyle = dark
+  g.lineWidth = 4.5 * u
+  g.stroke()
+  // 身体（圆润三角，头大尾细）
+  const body = () => {
+    g.beginPath()
+    g.moveTo(214 * u, 126 * u)
+    g.bezierCurveTo(206 * u, 92 * u, 172 * u, 72 * u, 138 * u, 80 * u)
+    g.bezierCurveTo(108 * u, 88 * u, 90 * u, 112 * u, 88 * u, 128 * u)
+    g.bezierCurveTo(90 * u, 146 * u, 108 * u, 170 * u, 140 * u, 176 * u)
+    g.bezierCurveTo(174 * u, 182 * u, 206 * u, 160 * u, 214 * u, 130 * u)
+    g.closePath()
+  }
+  body()
+  g.fillStyle = vol(g, 150 * u, 110 * u, 70 * u, '#ffb266', '#ff7f2e', '#d15410')
+  g.fill()
+  g.strokeStyle = dark
+  g.lineWidth = 4.5 * u
+  g.stroke()
+  g.save()
+  body()
+  g.clip()
+  // 三道白带（黑边，标志性）
+  const band = (x, w, curve) => {
+    g.fillStyle = '#fdf8f0'
+    g.beginPath()
+    g.moveTo((x - w) * u, 62 * u)
+    g.quadraticCurveTo((x - w - curve) * u, 128 * u, (x - w) * u, 190 * u)
+    g.lineTo((x + w) * u, 190 * u)
+    g.quadraticCurveTo((x + w - curve) * u, 128 * u, (x + w) * u, 62 * u)
+    g.closePath()
+    g.fill()
+    g.strokeStyle = dark
+    g.lineWidth = 3.5 * u
+    g.stroke()
+  }
+  band(178, 10, 14)
+  band(136, 13, 6)
+  band(100, 8, -4)
+  // 底部暗面
+  g.fillStyle = 'rgba(140,60,10,0.25)'
+  ell(g, 150 * u, 176 * u, 66 * u, 22 * u)
+  g.fill()
+  g.restore()
+  // 背鳍（顶部，黑边）
+  g.fillStyle = '#ff9a4a'
+  g.beginPath()
+  g.moveTo(118 * u, 86 * u)
+  g.quadraticCurveTo(140 * u, (58 - sw / u) * u, 172 * u, 78 * u)
+  g.quadraticCurveTo(146 * u, 76 * u, 122 * u, 92 * u)
+  g.closePath()
+  g.fill()
+  g.strokeStyle = dark
   g.lineWidth = 4 * u
   g.stroke()
-  // 椭圆身体
-  fishPath(g, u, 208, 98, 42)
-  g.fillStyle = vol(g, 152 * u, 122 * u, 58 * u, '#ffb266', '#ff7f2e', '#d15410')
+  // 胸鳍（身侧一片）
+  g.save()
+  g.translate(150 * u, 138 * u)
+  g.rotate(0.5 + sway * 0.12)
+  g.fillStyle = '#ff9a4a'
+  g.beginPath()
+  g.moveTo(0, 0)
+  g.quadraticCurveTo(-8 * u, 22 * u, 6 * u, 34 * u)
+  g.quadraticCurveTo(16 * u, 18 * u, 14 * u, 2 * u)
+  g.closePath()
   g.fill()
-  g.strokeStyle = 'rgba(90,55,25,0.55)'
+  g.strokeStyle = dark
+  g.lineWidth = 3.5 * u
+  g.stroke()
+  g.restore()
+  // 单只大眼（侧视）+ 嘴
+  reye(g, 188 * u, 108 * u, 11 * u)
+  cheek(g, 200 * u, 130 * u, 7 * u)
+  g.strokeStyle = dark
+  g.lineWidth = 3.5 * u
+  g.beginPath(); g.arc(208 * u, 138 * u, 7 * u, 0.5, 1.8); g.stroke()
+  glint(g, 148 * u, 92 * u, 30 * u, 10 * u, -0.2, 0.45)
+}
+
+// ---------- 🎐 小水母（半透伞盖 + 飘带触手） ----------
+export function drawJellyfish (g, S, sway) {
+  const u = S / 256
+  const sw = sway * 12 * u
+  // 长触手（4 根细飘带）
+  g.lineCap = 'round'
+  for (let i = 0; i < 4; i++) {
+    const off = (i - 1.5) * 20
+    g.strokeStyle = i % 2 ? 'rgba(220,140,190,0.55)' : 'rgba(180,120,200,0.5)'
+    g.lineWidth = 4 * u
+    g.beginPath()
+    g.moveTo((128 + off) * u, 138 * u)
+    g.quadraticCurveTo((128 + off + sw / u * (i % 2 ? 1 : -1)) * u, 172 * u, (128 + off * 1.4) * u + sw * (i % 2 ? 1.4 : -1.2), 208 * u)
+    g.stroke()
+  }
+  // 短褶皱裙边（4 片）
+  for (let i = 0; i < 4; i++) {
+    const off = (i - 1.5) * 22
+    g.fillStyle = 'rgba(240,180,220,0.6)'
+    g.beginPath()
+    g.moveTo((116 + off) * u, 136 * u)
+    g.quadraticCurveTo((128 + off) * u, (158 + Math.abs(sw / u) * 0.6) * u, (140 + off) * u, 136 * u)
+    g.closePath()
+    g.fill()
+  }
+  // 伞盖（半透明穹顶 + 波浪缘）
+  const dome = () => {
+    g.beginPath()
+    g.moveTo(74 * u, 128 * u)
+    g.bezierCurveTo(74 * u, 74 * u, 100 * u, 56 * u, 128 * u, 56 * u)
+    g.bezierCurveTo(156 * u, 56 * u, 182 * u, 74 * u, 182 * u, 128 * u)
+    // 波浪下缘（3 个圆弧）
+    g.quadraticCurveTo(168 * u, 122 * u, 155 * u, 132 * u)
+    g.quadraticCurveTo(141 * u, 122 * u, 128 * u, 132 * u)
+    g.quadraticCurveTo(114 * u, 122 * u, 101 * u, 132 * u)
+    g.quadraticCurveTo(88 * u, 122 * u, 74 * u, 128 * u)
+    g.closePath()
+  }
+  dome()
+  g.save()
+  g.globalAlpha = 0.88
+  g.fillStyle = vol(g, 112 * u, 88 * u, 66 * u, '#ffd9ec', '#e8a8cc', '#b070a0')
+  g.fill()
+  g.restore()
+  g.strokeStyle = 'rgba(150,90,130,0.5)'
   g.lineWidth = 3 * u
   g.stroke()
   g.save()
-  fishPath(g, u, 208, 98, 42)
+  dome()
   g.clip()
-  // 三道白带（黑描边，小丑鱼标志）
-  const band = (x, w, tilt) => {
-    g.save()
-    g.translate(x * u, 128 * u)
-    g.rotate(tilt)
-    g.fillStyle = '#fdf8f0'
-    g.beginPath()
-    g.moveTo(-w * u, -60 * u)
-    g.quadraticCurveTo((-w - 6) * u, 0, -w * u, 60 * u)
-    g.lineTo(w * u, 60 * u)
-    g.quadraticCurveTo((w + 6) * u, 0, w * u, -60 * u)
-    g.closePath()
-    g.fill()
-    g.strokeStyle = 'rgba(40,30,25,0.75)'
-    g.lineWidth = 3 * u
-    g.stroke()
-    g.restore()
-  }
-  band(184, 9, 0.05)
-  band(146, 12, -0.04)
-  band(108, 8, 0.06)
-  // 底部暗面
-  g.fillStyle = 'rgba(140,60,10,0.22)'
-  ell(g, 152 * u, 168 * u, 62 * u, 20 * u)
+  // 内部发光 + 纵向纹
+  g.fillStyle = 'rgba(255,240,250,0.5)'
+  ell(g, 128 * u, 94 * u, 34 * u, 22 * u)
   g.fill()
-  g.restore()
-  // 侧鳍（黑边橙鳍）
-  const cfin = (dir) => {
-    g.save()
-    g.translate(150 * u, (128 + dir * 40) * u)
-    g.rotate(dir * (0.55 + sway * 0.1))
-    g.fillStyle = 'rgba(255,150,70,0.9)'
+  g.strokeStyle = 'rgba(180,110,160,0.3)'
+  g.lineWidth = 2 * u
+  ;[-24, 0, 24].forEach(off => {
     g.beginPath()
-    g.moveTo(0, 0)
-    g.quadraticCurveTo(-14 * u, dir * 20 * u, -2 * u, dir * 30 * u)
-    g.quadraticCurveTo(10 * u, dir * 18 * u, 12 * u, dir * 3 * u)
-    g.closePath()
-    g.fill()
-    g.strokeStyle = 'rgba(40,30,25,0.75)'
-    g.lineWidth = 3 * u
+    g.moveTo((128 + off) * u, 64 * u)
+    g.quadraticCurveTo((128 + off * 1.3) * u, 100 * u, (128 + off * 1.1) * u, 128 * u)
     g.stroke()
-    g.restore()
-  }
-  cfin(-1); cfin(1)
-  reye(g, 186 * u, 108 * u, 8.5 * u)
-  reye(g, 186 * u, 148 * u, 8.5 * u)
-  cheek(g, 202 * u, 120 * u, 6 * u)
-  cheek(g, 202 * u, 136 * u, 6 * u)
-  glint(g, 152 * u, 98 * u, 26 * u, 9 * u, -0.15, 0.45)
+  })
+  g.restore()
+  // 小脸
+  reye(g, 112 * u, 106 * u, 7 * u)
+  reye(g, 144 * u, 106 * u, 7 * u)
+  cheek(g, 100 * u, 118 * u, 6 * u)
+  cheek(g, 156 * u, 118 * u, 6 * u)
+  g.strokeStyle = 'rgba(150,90,130,0.6)'
+  g.lineWidth = 2.5 * u
+  g.beginPath(); g.arc(128 * u, 116 * u, 6 * u, 0.2, Math.PI - 0.2); g.stroke()
+  glint(g, 106 * u, 78 * u, 20 * u, 10 * u, -0.4, 0.6)
 }
 
 // ---------- 🫧 泡泡鱼（银蓝小胖鱼） ----------
@@ -1115,58 +1206,6 @@ export function drawShrimp (g, S, sway) {
   g.restore()
 }
 
-// ---------- 🐌 小海螺 ----------
-export function drawSnail (g, S, sway) {
-  const u = S / 256
-  // 软足（探出前方）
-  g.fillStyle = vol(g, 176 * u, 120 * u, 40 * u, '#ffe2cc', '#f0bfa0', '#c89070')
-  ell(g, 172 * u, 130 * u, 44 * u, 22 * u, 0.05)
-  g.fill()
-  g.strokeStyle = 'rgba(170,110,70,0.45)'
-  g.lineWidth = 2.5 * u
-  g.stroke()
-  // 触角
-  g.strokeStyle = 'rgba(170,110,70,0.6)'
-  g.lineWidth = 3.5 * u
-  ;[-1, 1].forEach(d => {
-    g.beginPath()
-    g.moveTo(202 * u, (126 + d * 8) * u)
-    g.quadraticCurveTo(216 * u, (118 + d * 14) * u + sway * 3 * u, 222 * u, (112 + d * 18) * u + sway * 4 * u)
-    g.stroke()
-    g.fillStyle = '#2a1a10'
-    g.beginPath(); g.arc(223 * u, (112 + d * 18) * u + sway * 4 * u, 3.5 * u, 0, Math.PI * 2); g.fill()
-  })
-  // 螺壳（螺旋）
-  ell(g, 116 * u, 118 * u, 58 * u, 50 * u, -0.15)
-  g.fillStyle = vol(g, 100 * u, 100 * u, 62 * u, '#f0cfa0', '#cf9a62', '#96633a')
-  g.fill()
-  g.strokeStyle = 'rgba(120,75,40,0.55)'
-  g.lineWidth = 3 * u
-  g.stroke()
-  // 螺旋线
-  g.strokeStyle = 'rgba(120,75,40,0.5)'
-  g.lineWidth = 3 * u
-  g.beginPath()
-  for (let t = 0; t <= 1; t += 0.02) {
-    const a = t * 3.4 * Math.PI + 0.6
-    const d = 4 * u + t * 46 * u
-    const px = 116 * u + Math.cos(a) * d * 1.12
-    const py = 118 * u + Math.sin(a) * d * 0.94
-    t === 0 ? g.moveTo(px, py) : g.lineTo(px, py)
-  }
-  g.stroke()
-  // 壳口 + 壳面刻痕
-  g.strokeStyle = 'rgba(120,75,40,0.3)'
-  g.lineWidth = 1.8 * u
-  for (let i = 0; i < 5; i++) {
-    g.beginPath()
-    g.arc(116 * u, 118 * u, (28 + i * 7) * u, -0.6 - i * 0.15, 0.5)
-    g.stroke()
-  }
-  glint(g, 96 * u, 96 * u, 20 * u, 9 * u, -0.35, 0.5)
-  cheek(g, 196 * u, 140 * u, 5 * u)
-}
-
 // =============================================================
 // 注册表：tier 决定数量；行为标记控制游动方式
 // count: 每种数量  r: 命中半径  speed: 游速
@@ -1189,7 +1228,7 @@ export const CREATURES = [
   // —— 小件 ×12 ——
   { key: 'shrimp',    name: '小粉虾', draw: drawShrimp,    count: 12, r: 22, speed: 30, spin: 1.4, tint: '#ffe6da', line: '#e0704f' },
   { key: 'bluefish',  name: '小蓝鱼', draw: drawBluefish,  count: 12, r: 19, speed: 48, spin: 1.7, tint: '#e6f2fa', line: '#6a92b8', school: true },
-  { key: 'snail',     name: '小海螺', draw: drawSnail,     count: 12, r: 21, speed: 8,  spin: 0.4, tint: '#f8ecd8', line: '#96633a', edgeCrawl: true },
+  { key: 'jelly',     name: '小水母', draw: drawJellyfish, count: 12, r: 24, speed: 12, spin: 0.4, tint: '#fbe4f2', line: '#b06898', upright: true },
   // —— 彩蛋 ×3 ——
   { key: 'goldenkoi', name: '黄金锦鲤', draw: drawGoldenKoi, count: 3, r: 31, speed: 34, spin: 1.0, tint: '#fff6d4', line: '#cf9a1c', rare: true }
 ]

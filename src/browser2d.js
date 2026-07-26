@@ -1,6 +1,6 @@
-// 浏览器预览入口（捞鱼趣 2D）
+// 浏览器预览入口（捞鱼趣 v8）
 import { createGame } from './fishcore.js'
-import { play, startBgm, toggleMute } from './audio-web.js'
+import { play, startBgm, toggleMute, setMute } from './audio-web.js'
 
 const canvas = document.getElementById('game')
 const W = Math.min(400, window.innerWidth - 50)
@@ -23,8 +23,14 @@ const game = createGame({
     return c
   },
   play,
-  startBgm
+  startBgm,
+  setMute,
+  storage: {
+    get: k => Number(localStorage.getItem('lyq_' + k)) || 0,
+    set: (k, v) => localStorage.setItem('lyq_' + k, v)
+  }
 })
+window.__game = game
 
 canvas.addEventListener('pointerdown', e => {
   const rect = canvas.getBoundingClientRect()

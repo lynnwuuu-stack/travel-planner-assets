@@ -1212,23 +1212,23 @@ export function drawShrimp (g, S, sway) {
 // =============================================================
 export const CREATURES = [
   // —— 大件 ×6 ——
-  { key: 'turtle',    name: '小海龟', draw: drawTurtle,    count: 6, r: 36, speed: 10, spin: 0.5, tint: '#e4f4d4', line: '#5d9c42' },
-  { key: 'octopus',   name: '小章鱼', draw: drawOctopus,   count: 6, r: 38, speed: 13, spin: 0.7, tint: '#f8e4f0', line: '#b06090' },
-  { key: 'puffer',    name: '小河豚', draw: drawPuffer,    count: 6, r: 34, speed: 16, spin: 0.8, tint: '#fdf2d0', line: '#c08a1e', inflate: true },
+  { key: 'turtle',    name: '小海龟', draw: drawTurtle,    count: 6, r: 36, speed: 6, spin: 0.32, tint: '#e4f4d4', line: '#5d9c42' },
+  { key: 'octopus',   name: '小章鱼', draw: drawOctopus,   count: 6, r: 38, speed: 8, spin: 0.42, tint: '#f8e4f0', line: '#b06090' },
+  { key: 'puffer',    name: '小河豚', draw: drawPuffer,    count: 6, r: 34, speed: 9, spin: 0.5, tint: '#fdf2d0', line: '#c08a1e', inflate: true },
   // —— 中件 ×9 ——
-  { key: 'goldfish',  name: '红金鱼', draw: drawGoldfish,  count: 9, r: 30, speed: 26, spin: 1.0, tint: '#ffe4cc', line: '#e0703f' },
-  { key: 'koi',       name: '小锦鲤', draw: drawKoi,       count: 9, r: 31, speed: 28, spin: 0.9, tint: '#fff4e4', line: '#d9926a' },
-  { key: 'clownfish', name: '小丑鱼', draw: drawClownfish, count: 9, r: 29, speed: 30, spin: 1.1, tint: '#ffe8d2', line: '#e0602a' },
-  { key: 'bubblefish', name: '泡泡鱼', draw: drawBubblefish, count: 9, r: 29, speed: 20, spin: 0.8, tint: '#e4f0fc', line: '#5f92c8' },
-  { key: 'crab',      name: '小螃蟹', draw: drawCrab,      count: 9, r: 30, speed: 22, spin: 1.2, tint: '#ffe2d4', line: '#d05a30', sideways: true },
-  { key: 'frog',      name: '小青蛙', draw: drawFrog,      count: 9, r: 28, speed: 42, spin: 1.6, tint: '#e0f5d0', line: '#58a83c' },
-  { key: 'seahorse',  name: '小海马', draw: drawSeahorse,  count: 9, r: 27, speed: 12, spin: 0.6, tint: '#fdedc8', line: '#c07c1a', upright: true },
+  { key: 'goldfish',  name: '红金鱼', draw: drawGoldfish,  count: 9, r: 30, speed: 12, spin: 0.55, tint: '#ffe4cc', line: '#e0703f' },
+  { key: 'koi',       name: '小锦鲤', draw: drawKoi,       count: 9, r: 31, speed: 12, spin: 0.5, tint: '#fff4e4', line: '#d9926a' },
+  { key: 'clownfish', name: '小丑鱼', draw: drawClownfish, count: 9, r: 29, speed: 13, spin: 0.6, tint: '#ffe8d2', line: '#e0602a' },
+  { key: 'bubblefish', name: '泡泡鱼', draw: drawBubblefish, count: 9, r: 29, speed: 10, spin: 0.45, tint: '#e4f0fc', line: '#5f92c8' },
+  { key: 'crab',      name: '小螃蟹', draw: drawCrab,      count: 9, r: 30, speed: 10, spin: 0.6, tint: '#ffe2d4', line: '#d05a30', sideways: true },
+  { key: 'frog',      name: '小青蛙', draw: drawFrog,      count: 9, r: 28, speed: 16, spin: 0.85, tint: '#e0f5d0', line: '#58a83c' },
+  { key: 'seahorse',  name: '小海马', draw: drawSeahorse,  count: 9, r: 27, speed: 7, spin: 0.4, tint: '#fdedc8', line: '#c07c1a', upright: true },
   { key: 'shell',     name: '粉贝壳', draw: drawShell,     count: 9, r: 28, speed: 2,  spin: 0.2, tint: '#ffe6ec', line: '#cc7690', stationary: true },
-  { key: 'starfish',  name: '小海星', draw: drawStarfish,  count: 9, r: 30, speed: 4,  spin: 0.2, tint: '#ffe8d0', line: '#c05e18', stationary: true, twirl: true },
+  { key: 'starfish',  name: '小海星', draw: drawStarfish,  count: 9, r: 30, speed: 3,  spin: 0.2, tint: '#ffe8d0', line: '#c05e18', stationary: true, twirl: true },
   // —— 小件 ×12 ——
-  { key: 'shrimp',    name: '小粉虾', draw: drawShrimp,    count: 12, r: 22, speed: 30, spin: 1.4, tint: '#ffe6da', line: '#e0704f' },
-  { key: 'bluefish',  name: '小蓝鱼', draw: drawBluefish,  count: 12, r: 19, speed: 48, spin: 1.7, tint: '#e6f2fa', line: '#6a92b8', school: true },
-  { key: 'jelly',     name: '小水母', draw: drawJellyfish, count: 12, r: 24, speed: 12, spin: 0.4, tint: '#fbe4f2', line: '#b06898', upright: true },
+  { key: 'shrimp',    name: '小粉虾', draw: drawShrimp,    count: 12, r: 22, speed: 14, spin: 0.75, tint: '#ffe6da', line: '#e0704f' },
+  { key: 'bluefish',  name: '小蓝鱼', draw: drawBluefish,  count: 12, r: 19, speed: 20, spin: 0.95, tint: '#e6f2fa', line: '#6a92b8', school: true },
+  { key: 'jelly',     name: '小水母', draw: drawJellyfish, count: 12, r: 24, speed: 7, spin: 0.3, tint: '#fbe4f2', line: '#b06898', upright: true },
   // —— 彩蛋 ×3 ——
-  { key: 'goldenkoi', name: '黄金锦鲤', draw: drawGoldenKoi, count: 3, r: 31, speed: 34, spin: 1.0, tint: '#fff6d4', line: '#cf9a1c', rare: true }
+  { key: 'goldenkoi', name: '黄金锦鲤', draw: drawGoldenKoi, count: 3, r: 31, speed: 16, spin: 0.6, tint: '#fff6d4', line: '#cf9a1c', rare: true }
 ]

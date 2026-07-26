@@ -17,7 +17,7 @@ export function createGame (deps) {
   const MATCH = 3
   const SLOT_COUNT = 7
   const FEED_MAX = 3
-  const BASIN_CAP = 40
+  const BASIN_CAP = 48
 
   const CX = W / 2
   const CY = Math.min(H * 0.44, H - 320)
@@ -28,8 +28,8 @@ export function createGame (deps) {
   function levelConfig (lv) {
     return {
       kinds: KIND_ORDER.slice(0, Math.min(KIND_ORDER.length, 7 + lv)),
-      mult: Math.min(1, 0.55 + lv * 0.09),
-      diveChance: Math.min(0.5, 0.12 + lv * 0.05),
+      mult: Math.min(1, 0.85 + lv * 0.05),
+      diveChance: Math.min(0.45, 0.05 + lv * 0.05),
       surfBase: Math.max(3.5, 8.5 - lv * 0.5),
       diveBase: Math.min(5.5, 2 + lv * 0.35)
     }
@@ -501,7 +501,7 @@ export function createGame (deps) {
     for (const f of fish) {
       if (f.state !== 'swim' || f === best) continue
       if (Math.hypot(f.x - best.x, f.y - best.y) < 95) {
-        f.dart = 0.9
+        f.dart = 0.55
         f.a += (Math.random() - 0.5) * 2.5
       }
     }
@@ -660,7 +660,7 @@ export function createGame (deps) {
     for (const f of fish) {
       if (f.state !== 'swim' || f.k < 0.7) continue
       const d = Math.hypot(sx - f.x, sy - f.y)
-      if (d < CREATURES[f.kind].r * 1.35 && d < bd) { best = f; bd = d }
+      if (d < CREATURES[f.kind].r * 1.55 && d < bd) { best = f; bd = d }
     }
     if (!best) {
       if (Math.hypot(sx - CX, sy - CY) < R) {
@@ -741,7 +741,7 @@ export function createGame (deps) {
     if (queue.length && basinCount() < BASIN_CAP) {
       refillTimer -= dt
       if (refillTimer <= 0) {
-        refillTimer = 0.3
+        refillTimer = 0.22
         fish.push(makeFish(queue.pop(), true))
       }
     }
@@ -807,10 +807,10 @@ export function createGame (deps) {
           f.a += da * Math.min(1, dt * 3)
         }
         if (f.dart > 0) f.dart = Math.max(0, f.dart - dt)
-        const sp = CREATURES[f.kind].speed * (target && f.k > 0.5 ? 2.2 : 1) * (1 + f.dart * 2.4) * (0.55 + 0.45 * f.k)
+        const sp = CREATURES[f.kind].speed * (target && f.k > 0.5 ? 1.8 : 1) * (1 + f.dart * 1.3) * (0.55 + 0.45 * f.k)
         f.x += Math.cos(f.a) * sp * dt
         f.y += Math.sin(f.a) * sp * dt
-        f.t += dt * (1 + f.dart * 1.5)
+        f.t += dt * (1 + f.dart * 0.8)
       } else if (f.state === 'fly') {
         f.ft += dt / 0.45
         const k = Math.min(1, f.ft)
@@ -831,7 +831,7 @@ export function createGame (deps) {
       for (let j = i + 1; j < swimming.length; j++) {
         const a = swimming[i]; const b = swimming[j]
         if (layerOf(a) !== layerOf(b)) continue
-        const rr = (CREATURES[a.kind].r + CREATURES[b.kind].r) * 0.92
+        const rr = (CREATURES[a.kind].r + CREATURES[b.kind].r) * 0.8
         const dx = b.x - a.x; const dy = b.y - a.y
         const d = Math.hypot(dx, dy)
         if (d > 0 && d < rr) {
@@ -902,7 +902,7 @@ export function createGame (deps) {
     if (f.state === 'drop') {
       if (f.dropT < 0) return
       const k = Math.min(1, f.dropT)
-      const size = def.r * 2.9 * (0.55 + 0.45 * k)
+      const size = def.r * 3.05 * (0.55 + 0.45 * k)
       ctx.save()
       ctx.globalAlpha = 0.4 + 0.6 * k
       ctx.translate(f.x, f.y - (1 - k) * (1 - k) * 90)
@@ -914,9 +914,9 @@ export function createGame (deps) {
     const depth = f.k
     const rot = creatureRot(f, def)
     const inflated = def.inflate && f.dart > 0
-    const fi = inflated ? 3 : [0, 1, 2, 1][Math.floor((f.t * (def.stationary ? 1.5 : 6) + f.kind) % 4)]
+    const fi = inflated ? 3 : [0, 1, 2, 1][Math.floor((f.t * (def.stationary ? 1.2 : 4) + f.kind) % 4)]
     if (depth <= 0.5) {
-      const size = def.r * 2.9 * 0.86
+      const size = def.r * 3.05 * 0.86
       ctx.save()
       ctx.globalAlpha = 0.3 + 0.35 * (depth / 0.5)
       ctx.translate(f.x, f.y)
@@ -926,7 +926,7 @@ export function createGame (deps) {
       return
     }
     const rise = Math.min(1, (depth - 0.5) / 0.4)
-    const size = def.r * 2.9 * (0.9 + 0.1 * rise) * (f.state === 'fly' ? f.tScale : 1) * (inflated ? 1.2 : 1)
+    const size = def.r * 3.05 * (0.9 + 0.1 * rise) * (f.state === 'fly' ? f.tScale : 1) * (inflated ? 1.2 : 1)
     if (f.state === 'swim') {
       const sr = def.r * 1.05
       ctx.save()
@@ -1069,10 +1069,14 @@ export function createGame (deps) {
     // 飞行中的鱼
     fish.filter(f => f.state === 'fly').forEach(f => {
       const def = CREATURES[f.kind]
-      const size = def.r * 2.9 * f.tScale
+      const size = def.r * 3.05 * f.tScale
       ctx.save()
       ctx.translate(f.x, f.y)
       ctx.rotate(-0.3)
+      if (f.ft < 0.3) {
+        const q = 1 - f.ft / 0.3
+        ctx.scale(1 + 0.22 * q, 1 - 0.26 * q)   // 果冻挤压
+      }
       ctx.drawImage(frames[f.kind][1], -size / 2, -size / 2, size, size)
       ctx.restore()
     })

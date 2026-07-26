@@ -55,7 +55,7 @@ export function initAudio () {
     addNote(d, sr, 0, 0.2, N.E4, 0.35, 'tri')
     addNote(d, sr, 0.2, 0.32, N.C4, 0.35, 'tri', N.C4 * 0.92)
   })
-  const step = 0.225
+  const step = 0.27
   buffers.bgm = makeBuf(64 * step, (d, sr) => {
     const mel = [
       N.C5, N.E5, N.G5, N.E5, N.A5, N.G5, N.E5, N.D5, N.C5, N.E5, N.G5, N.A5, N.G5, 0, N.E5, 0,
@@ -63,10 +63,10 @@ export function initAudio () {
       N.G5, N.E5, N.D5, N.C5, N.D5, N.E5, N.G5, N.A5, N.G5, N.E5, N.D5, N.C5, N.D5, 0, N.E5, 0,
       N.C5, N.D5, N.E5, N.G5, N.A5, N.C6, N.A5, N.G5, N.E5, N.D5, N.C5, N.D5, N.C5, 0, 0, 0
     ]
-    mel.forEach((f, i) => { if (f) addNote(d, sr, i * step, step * 1.05, f, 0.16, 'tri') })
+    mel.forEach((f, i) => { if (f) addNote(d, sr, i * step, step * 1.05, f, 0.13, 'tri') })
     const bass = [N.C3, N.C3, N.F3, N.C3, N.A3, N.F3, N.G3, N.C3, N.F3, N.F3, N.G3, N.G3, N.A3, N.F3, N.G3, N.C3]
-    bass.forEach((f, i) => addNote(d, sr, i * 4 * step, 4 * step * 0.9, f, 0.14, 'sine'))
-    for (let i = 0; i < 64; i += 2) addNote(d, sr, (i + 1) * step, 0.03, 2200, 0.03, 'square')
+    bass.forEach((f, i) => addNote(d, sr, i * 4 * step, 4 * step * 0.9, f, 0.12, 'sine'))
+    for (let i = 0; i < 64; i += 2) addNote(d, sr, (i + 1) * step, 0.03, 2200, 0.016, 'square')
   })
 }
 export function play (n) {
